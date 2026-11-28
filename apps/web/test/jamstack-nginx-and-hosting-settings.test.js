@@ -119,19 +119,19 @@ test('NginxSettingsFields renders all existing controls alongside JAMstack heade
 
   // New static cache quick-fill buttons
   for (const label of [
-    '1 Saat (3600s)',
-    '1 Gün (86400s)',
-    '30 Gün (2592000s)',
-    '1 Yıl (31536000s)',
+    '1 saat',
+    '1 gün',
+    '30 gün',
+    '1 yıl',
   ]) {
     assert.ok(staticMarkup.includes(label), `Expected static cache preset button "${label}"`);
   }
 
   // New JAMstack & security header preset buttons
   for (const label of [
-    'CORS Başlıkları Ekle',
-    'Güvenlik Başlıkları (HSTS/XSS) Ekle',
-    'Immutable Cache Başlığı Ekle',
+    'CORS başlıkları ekle',
+    'Güvenlik başlıkları (HSTS/XSS) ekle',
+    'Immutable önbellek başlığı ekle',
   ]) {
     assert.ok(staticMarkup.includes(label), `Expected header preset button "${label}"`);
   }
@@ -153,7 +153,7 @@ test('NginxSettingsFields renders all existing controls alongside JAMstack heade
   );
   assert.ok(proxyMarkup.includes('Uygulama yanıt süresi (saniye)'));
   assert.ok(proxyMarkup.includes('WebSocket bağlantılarına izin ver'));
-  assert.ok(proxyMarkup.includes('CORS Başlıkları Ekle'));
+  assert.ok(proxyMarkup.includes('CORS başlıkları ekle'));
 });
 
 test('DomainHostingPanel sub-path reverse proxy builder generates valid Nginx location block and links to /docker', () => {
@@ -220,7 +220,7 @@ test('DomainHostingPanel sub-path reverse proxy builder generates valid Nginx lo
   assert.ok(builderHtml.includes('Docker projesi'));
   assert.ok(builderHtml.includes('Servis ve port'));
   assert.ok(builderHtml.includes('WebSocket bağlantıları'));
-  assert.ok(builderHtml.includes('Docker Projeleri'));
+  assert.ok(builderHtml.includes('Docker projeleri'));
   assert.ok(builderHtml.includes('href="/docker"'));
   assert.ok(builderHtml.includes('127.0.0.1:13000'));
 });
