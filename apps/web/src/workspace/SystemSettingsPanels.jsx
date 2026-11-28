@@ -317,11 +317,11 @@ export default function SystemSettingsPanels({
 
       {diagnostics && <>
       <Section
-        title="Mail ve Webmail mimarisi"
-        description="SQLite tabanlı sanal posta altyapısı ve paylaşımlı Roundcube webmail arayüzü."
+        title="E-posta ve webmail mimarisi"
+        description="SQLite tabanlı sanal e-posta altyapısı ve paylaşımlı Roundcube webmail arayüzü."
       >
         <KeyValues items={[
-          ['Mail motoru', mail.engine],
+          ['E-posta motoru', mail.engine],
           ['Kimlik doğrulama ve depolama', `${mail.authStorage.toUpperCase()} (${mail.authDatabasePath})`],
           ['Posta kutusu dizini', mail.maildirRoot],
           ['Webmail dağıtımı', `${mail.webmail.engine.toUpperCase()} (${mail.webmail.deployment})`],

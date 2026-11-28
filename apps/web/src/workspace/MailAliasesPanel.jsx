@@ -74,7 +74,7 @@ function AliasEditor({ domain, alias = null, onClose, onChanged }) {
               </select>
             </label>
           )}
-          <p className="ws-muted">Hedefleri satır veya virgülle ayırın. Kaydettiğinizde adres posta hizmetine uygulanır.</p>
+          <p className="ws-muted">Hedefleri satır veya virgülle ayırın. Kaydettiğinizde adres e-posta hizmetine uygulanır.</p>
           <footer className="ws-modal-footer">
             <ModalCloseButton disabled={busy}>Vazgeç</ModalCloseButton>
             <Button type="submit" variant="primary" disabled={busy || !source || parseDestinations(destinations).length === 0}>
@@ -99,7 +99,7 @@ export default function MailAliasesPanel({ domain, aliases, onChanged }) {
   }
   return (
     <>
-      <Section title="Mail aliasları" description="Bir adrese gelen postaları başka hesaplara iletin.">
+      <Section title="E-posta takma adları" description="Bir adrese gelen postaları başka hesaplara iletin.">
         <div className="ws-section-body">
           <ErrorNotice error={error} />
           <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>
@@ -107,13 +107,13 @@ export default function MailAliasesPanel({ domain, aliases, onChanged }) {
           </Button>
         </div>
         <Table
-          label="Mail aliasları"
+          label="E-posta takma adları"
           columns={ALIAS_COLUMNS}
           empty={
             <EmptyState
               icon="mail"
               title="Alias yok"
-              detail="Bu local mail domain için forwarding aliası oluşturabilirsiniz."
+              detail="Bu yerel e-posta alan adı için yönlendirme takma adı oluşturabilirsiniz."
               action={
                 <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>
                   Alias oluştur
@@ -148,8 +148,8 @@ export default function MailAliasesPanel({ domain, aliases, onChanged }) {
       {editing && <AliasEditor domain={domain} alias={editing} onClose={() => setEditing(null)} onChanged={onChanged} />}
       {removing && (
         <ConfirmDialog
-          title="Mail aliasını sil"
-          message={`${removing.source} adresi kaldırılacak ve posta hizmetine uygulanacak.`}
+          title="E-posta takma adını sil"
+          message={`${removing.source} adresi kaldırılacak ve e-posta hizmetine uygulanacak.`}
           confirmation={`delete-mail-alias:${removing.source}`}
           busy={busy}
           error={error}

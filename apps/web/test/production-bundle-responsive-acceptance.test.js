@@ -164,13 +164,13 @@ test('Mail and Database tables have full ARIA semantics and scroll containment',
   // Aliases table
   const { default: MailAliasesPanel } = await import('../src/workspace/MailAliasesPanel.jsx');
   const aliasesHtml = renderToStaticMarkup(createElement(PanelSessionProvider, { session: { user: { id: 'fixture-owner', role: 'owner' } } }, createElement(MailAliasesPanel, { domain: { id: 'fixture-domain', managementMode: 'local' }, aliases: [{ id: 'fixture-alias', source: 'info@example.test', destinations: ['owned@example.test'], enabled: true, revision: 2 }] })));
-  assert.match(aliasesHtml, /<table class="ws-table" role="table" aria-label="Mail aliasları">/);
+  assert.match(aliasesHtml, /<table class="ws-table" role="table" aria-label="E-posta takma adları">/);
   assert.match(aliasesHtml, /<tr role="row"><th scope="col" role="columnheader">Kaynak<\/th>/);
   assert.match(aliasesHtml, /<tr role="row"><td role="cell"><strong>info@example.test<\/strong>/);
 
   // Mail operations tables
-  assert.match(mailOps, /<table className="ws-table" role="table" aria-label="Mail protokolleri">/);
-  assert.match(mailOps, /<table className="ws-table" role="table" aria-label="Mail kuyruğu">/);
+  assert.match(mailOps, /<table className="ws-table" role="table" aria-label="E-posta protokolleri">/);
+  assert.match(mailOps, /<table className="ws-table" role="table" aria-label="E-posta kuyruğu">/);
 
   // Mail config & DKIM tables
   assert.match(mailConfig, /<table className="ws-table" role="table" aria-label="Yapılandırma dosyaları">/);

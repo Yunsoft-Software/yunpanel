@@ -41,7 +41,7 @@ test('job resource links prefer exact linked site routes when available', () => 
     label: 'Sertifika', href: `/websites/${domainId}/ssl`,
   });
   assert.deepEqual(jobResourceTarget({ resourceType: 'mail_domain', resourceId: domainId }), {
-    label: 'Mail domain', href: `/mail/${domainId}`,
+    label: 'E-posta alan adı', href: `/mail/${domainId}`,
   });
   assert.deepEqual(jobResourceTarget({ resourceType: 'docker_project', resourceId: domainId }), {
     label: 'Docker projesi', href: `/docker/${domainId}`,

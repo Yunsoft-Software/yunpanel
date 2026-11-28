@@ -26,10 +26,10 @@ test('SiteMailPanel integrates real MailboxesPanel and MailAliasesPanel with sit
 
   // Domain filtering and site-scoping
   assert.match(panel, /siteMailDomains\(values, knownDomains, website\.id\)/);
-  assert.match(panel, /Posta kaynakları bu alan adıyla eşleşmiyor\./);
+  assert.match(panel, /E-posta kaynakları bu alan adıyla eşleşmiyor\./);
 
   // External mail handling without pretending local mailbox is available
-  assert.match(panel, /Harici posta sağlayıcısı/);
+  assert.match(panel, /Harici e-posta sağlayıcısı/);
 });
 
 test('MailboxesPanel provides full mailbox lifecycle: creation, quota, password rotation, forwarding and diagnostics', async () => {
