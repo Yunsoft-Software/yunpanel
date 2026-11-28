@@ -1960,7 +1960,8 @@ test('SCN-V3-01, SCN-V3-04 & SCN-V3-05 [35]: NotificationCenterDrawer renders qu
   // Real suspended domain appears with quickResume action, Uyarıları Temizle, and Kapat
   assert.match(alertsHtml, /askida\.webrich\.news/);
   assert.match(alertsHtml, /\/websites\/dom-susp\/settings\?quickResume=1/);
-  assert.match(alertsHtml, /▶ Yayını Etkinleştir/);
+  assert.match(alertsHtml, />Yayını etkinleştir</);
+  assert.doesNotMatch(alertsHtml, /▶|Yayını Etkinleştir/);
   assert.match(alertsHtml, /Uyarıları Temizle/);
   assert.match(alertsHtml, /Kapat/);
 });

@@ -42,16 +42,27 @@ test('SCN-MOB-02: WebsitesPage & WebsiteTaskCard use 2-column symmetrical quick 
   assert.match(themeCss, /@media\s*\(max-width:\s*640px\)\s*\{[\s\S]*?\.ws-website-task-grid\s*\{[\s\S]*?grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)(?:\s*!important)?/);
 });
 
-test('SCN-MOB-03: SiteNavigation shows wrapping primary task bar + selector on phones (<=640px) and code blocks never overflow', async () => {
-  const themeCss = await readSrc('workspace/design-system/theme.css');
+test('SCN-MOB-03: SiteNavigation keeps one row of primary tabs plus the "Diğer araçlar" menu on phones (<=640px)', async () => {
+  const navCss = await readSrc('workspace/ui/plesk-navigation.css');
+  const { MemoryRouter } = await import('react-router');
+  const { default: SiteNavigation } = await import('../src/workspace/ui/SiteNavigation.jsx');
+  const { SITE_TABS } = await import('../src/workspace/site-model.js');
 
-  // Tablet strip on <= 768px
-  assert.match(themeCss, /@media\s*\(max-width:\s*768px\)\s*\{[\s\S]*?html\s+\.workspace-shell\s+\.ws-plesk-site-navigation\s*\{[\s\S]*?flex-wrap:\s*nowrap(?:\s*!important)?[\s\S]*?overflow-x:\s*auto(?:\s*!important)?/);
-  // Phone <= 640px: visible wrapping primary task bar + single selector (overrides desktop/tablet hide)
-  assert.match(themeCss, /@media\s*\(max-width:\s*640px\)\s*\{[\s\S]*?\.ws-plesk-site-navigation\s+\.ws-site-tool-mobile\s*\{[\s\S]*?display:\s*grid(?:\s*!important)?/);
-  assert.match(themeCss, /@media\s*\(max-width:\s*640px\)\s*\{[\s\S]*?\.ws-plesk-site-navigation\s+\.ws-site-tool-mobile-primary\s*\{[\s\S]*?flex-wrap:\s*wrap(?:\s*!important)?/);
-  assert.match(themeCss, /@media\s*\(max-width:\s*640px\)\s*\{[\s\S]*?\.ws-plesk-site-navigation\s+\.ws-site-tool-select\s*\{[\s\S]*?display:\s*grid(?:\s*!important)?/);
+  // The rendered navigation is the tab row + menu button; the removed mobile tool selector markup is gone.
+  const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(SiteNavigation, { tabs: SITE_TABS, activeTab: 'overview', domainId: 'd1' })));
+  assert.match(html, /<nav class="ws-plesk-site-navigation" aria-label="Site araçları"><div class="ws-site-nav-tabs" data-site-primary-tabs="\d+">/);
+  assert.match(html, /class="ws-site-nav-more-button" aria-haspopup="menu" aria-expanded="false"/);
+  assert.doesNotMatch(html, /ws-site-tool-mobile|ws-site-tool-select|<select/);
 
+  // Desktop and phone: the nav itself never wraps; the menu button keeps its size next to the tabs.
+  assert.match(navCss, /html\s+\.workspace-shell\s+nav\.ws-plesk-site-navigation\s*\{[^}]*flex-wrap:\s*nowrap(?:\s*!important)?/);
+  assert.match(navCss, /\.ws-site-nav-more\s*\{[^}]*flex:\s*0\s+0\s+auto/);
+  // <= 768px: primary tabs stay on one line and scroll sideways instead of wrapping.
+  assert.match(navCss, /@media\s*\(max-width:\s*768px\)\s*\{\s*\.ws-site-nav-tabs\s*\{[^}]*flex-wrap:\s*nowrap;[^}]*overflow-x:\s*auto/);
+  // The open menu fits inside a 390px viewport.
+  assert.match(navCss, /\.ws-site-nav-menu\s*\{[^}]*max-width:\s*min\([^;]*calc\(100vw\s*-\s*\d+px\)\)/);
+  // <= 640px: compact tab and menu button padding.
+  assert.match(navCss, /@media\s*\(max-width:\s*640px\)\s*\{[^@]*\.ws-site-nav-tab\s*\{[^}]*padding:\s*0\s+8px[^@]*\.ws-site-nav-more-button\s*\{[^}]*padding:\s*0\s+8px/);
 });
 
 test('SCN-MOB-04: FilesPanel uses 2x2 action grid on mobile and separates .yf-size and .yf-perm-cell to prevent text overlap', async () => {

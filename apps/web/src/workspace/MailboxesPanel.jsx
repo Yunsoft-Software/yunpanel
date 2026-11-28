@@ -172,7 +172,7 @@ function MailboxDiagnosticsModal({ mailbox, onClose }) {
               ]} />
             </Section>
 
-            <Section title="Posta Kutusu Durumu" description="Yerel teslimat ve posta kutusu kabul durumu.">
+            <Section title="Posta kutusu durumu" description="Yerel teslimat ve posta kutusu kabul durumu.">
               <KeyValues items={[
                 ['Kabul Durumu', <Badge key="reception" state={reception?.canReceive ? 'active' : 'error'}>{reception?.canReceive ? 'Teslimata Hazır' : 'Teslimat Engelli'}</Badge>],
                 ['Yönlendirme Modu', <Badge key="routing" state={data?.routing === 'local' ? 'active' : 'warning'}>{data?.routing === 'local' ? 'Yerel Teslimat' : 'Dış Yönlendirme'}</Badge>],

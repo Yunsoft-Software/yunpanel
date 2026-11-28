@@ -61,11 +61,17 @@ function formatDay(value) {
   const time = Date.parse(value);
   return Number.isFinite(time) ? new Date(time).toLocaleDateString('tr-TR', { dateStyle: 'medium' }) : null;
 }
-// Remaining-day tone: >= 30 success, < 30 warning, < 7 danger.
+// One threshold for the SSL state and every SSL badge: <= 30 days warning, < 7 days danger.
+export const SSL_WARNING_DAYS = 30;
+export const SSL_DANGER_DAYS = 7;
 export function certificateTone(days) {
   if (!Number.isFinite(days)) return 'neutral';
-  if (days < 7) return 'danger';
-  return days < 30 ? 'warning' : 'success';
+  if (days < SSL_DANGER_DAYS) return 'danger';
+  return days <= SSL_WARNING_DAYS ? 'warning' : 'success';
+}
+/** Badge state (active / warning / error) for the remaining days, same thresholds as certificateTone(). */
+export function certificateBadgeState(days) {
+  return SSL_TONE_STATE[certificateTone(days)];
 }
 function withBadge(result, tone) {
   const expiresAt = result.certificate?.validTo ?? null;
@@ -90,7 +96,7 @@ export function certificateState(domain, certificates, now = Date.now()) {
   if (!Number.isFinite(expiry)) return withBadge({ state: 'unknown', label: 'Süre bilgisi yok', certificate }, 'neutral');
   const days = Math.ceil((expiry - now) / DAY);
   if (days <= 0) return withBadge({ state: 'expired', label: 'Süresi dolmuş', certificate, days }, 'danger');
-  return withBadge({ state: days <= 30 ? 'warning' : 'active', label: `${days} gün`, certificate, days }, certificateTone(days));
+  return withBadge({ state: days <= SSL_WARNING_DAYS ? 'warning' : 'active', label: `${days} gün`, certificate, days }, certificateTone(days));
 }
 // Overview quick links: the most used tools, at most six, named exactly like their tabs.
 const QUICK_LINK_ORDER = Object.freeze([
