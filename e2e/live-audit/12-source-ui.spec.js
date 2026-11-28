@@ -54,12 +54,19 @@ for (const width of [320, 390, 834, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto('/websites?q=' + encodeURIComponent(manifest().existingPhpDomain));
     await expect(main(page).locator('.ws-website-task-card').first()).toBeVisible();
-    await expect(main(page).locator('.ws-website-task-quick').first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
-    const card = main(page).locator('.ws-website-task-card').filter({ has: page.getByRole('heading', { name: manifest().existingPhpDomain, exact: true }) });
-    await card.getByRole('button', { name: 'Tüm araçlar', exact: true }).click();
-    await expect(card.getByRole('button', { name: 'Araçları daralt', exact: true })).toHaveAttribute('aria-expanded', 'true');
+    const domain = manifest().existingPhpDomain;
+    const card = main(page).locator('.ws-website-task-card').filter({ has: page.getByRole('heading', { name: domain, exact: true }) });
+    // Collapsed row keeps shortcuts in the tools drawer; the header toggle opens it.
+    await expect(card.locator('.ws-website-task-quick')).toBeHidden();
+    await card.getByRole('button', { name: `${domain} · Tüm araçları göster`, exact: true }).click();
+    const toggle = card.getByRole('button', { name: `${domain} · Araçları daralt`, exact: true });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(card.locator(`[id="${await toggle.getAttribute('aria-controls')}"]`)).toBeVisible();
+    await expect(card.locator('.ws-website-task-quick')).toBeVisible();
+    await expect(card.getByRole('link', { name: `${domain} · Dosya yöneticisi`, exact: true })).toBeVisible();
     await expect(card.getByRole('link', { name: /Yedekleme/ })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   });
 }
 

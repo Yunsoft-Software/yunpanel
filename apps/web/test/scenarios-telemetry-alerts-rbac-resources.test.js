@@ -1383,7 +1383,7 @@ test('SCN-RES-01 [26]: createWebsiteTaskResolver resolves accurate primary and s
   assert.equal(phpCard.runtimeLabel, 'PHP-FPM');
   assert.equal(phpCard.applicationName, 'WP Blog');
   assert.deepEqual(phpCard.tools.map((t) => t.key), ['files', 'databases', 'ssl', 'dns', 'mail', 'logs', 'wordpress']);
-  assert.ok(phpCard.secondaryTools.some((t) => t.key === 'php' && t.label === 'PHP Ayarları' && t.href === '/websites/dom-php/php'));
+  assert.ok(phpCard.secondaryTools.some((t) => t.key === 'php' && t.label === 'PHP ayarları' && t.href === '/websites/dom-php/php'));
   assert.equal(phpCard.secondaryTools.some((t) => t.key === 'deploy'), false);
 
   // 2. Node.js runtime with Git repository
