@@ -176,6 +176,19 @@ html .workspace-shell .ws-hosting-savebar.is-dirty > p {
   color: var(--ws-text);
 }
 
+/* Keyboard focus and scrollIntoView near the bottom stop above the sticky bar
+   (about its height: 12px padding + 34px buttons + border, a little spare). */
+html:has(.ws-hosting-savebar.is-dirty) {
+  scroll-padding-bottom: 80px;
+}
+
+@media (max-width: 640px) {
+  /* The bar wraps to text + full-width buttons on narrow screens. */
+  html:has(.ws-hosting-savebar.is-dirty) {
+    scroll-padding-bottom: 140px;
+  }
+}
+
 @media (max-width: 640px) {
   html .workspace-shell .ws-hosting-field {
     width: 100%;
