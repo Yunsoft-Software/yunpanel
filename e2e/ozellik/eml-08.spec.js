@@ -37,7 +37,7 @@ test.describe('EML-08 SMTP/IMAP/POP3 ve TLS port politikası; kurulum bileşenin
   test('mutlu yol: Mail servis bağlantı ve port durumu tablosu, istemci ayarları ve fiziksel SMTP/IMAP TLS el sıkışmaları', async ({ page }) => {
     // 1. Mail sayfasına git ve yerel mail domainini seç
     await page.goto('/mail');
-    await expect(page.locator('h1:has-text("Mail")')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('h1', { hasText: /^E-posta$/ })).toBeVisible({ timeout: 15000 });
 
     const localDomainRow = page.locator('table.ws-table tbody tr', { hasText: 'Bu sunucuda' }).first();
     await expect(localDomainRow).toBeVisible({ timeout: 15000 });
@@ -53,7 +53,7 @@ test.describe('EML-08 SMTP/IMAP/POP3 ve TLS port politikası; kurulum bileşenin
     await page.waitForURL(/section=operations/, { timeout: 10000 });
 
     // 3. ServiceConnectionDiagnosticsPanel doğrulaması
-    const diagSection = page.locator('section').filter({ has: page.locator('h2', { hasText: 'Mail servis bağlantı ve port durumu' }) });
+    const diagSection = page.locator('section').filter({ has: page.locator('h2', { hasText: 'E-posta servis bağlantı ve port durumu' }) });
     await expect(diagSection).toBeVisible({ timeout: 15000 });
 
     // Port ve TLS özet tanımlarını doğrula

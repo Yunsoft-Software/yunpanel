@@ -60,7 +60,7 @@ test('formatPortReachability correctly categorizes all states', () => {
 test('formatServiceProfileLabel maps profiles accurately without English parenthetical jargon', () => {
   assert.equal(formatServiceProfileLabel('system'), 'Sistem / SSH');
   assert.equal(formatServiceProfileLabel('web'), 'Web (HTTP/HTTPS)');
-  assert.equal(formatServiceProfileLabel('mail'), 'E-Posta');
+  assert.equal(formatServiceProfileLabel('mail'), 'E-posta');
   assert.equal(formatServiceProfileLabel('dns'), 'DNS (53)');
   assert.equal(formatServiceProfileLabel('custom'), 'Özel Kural');
 });
@@ -128,7 +128,7 @@ test('checkPortProfileAllowed validates localMail and authoritativeDns restricti
   for (const port of MAIL_PORTS) {
     const res = checkPortProfileAllowed(port, { localMail: false });
     assert.equal(res.allowed, false);
-    assert.ok(res.reason.includes('Yerel E-Posta'));
+    assert.ok(res.reason.includes('Yerel e-posta'));
     assert.equal(res.reason.includes('Local-mail'), false);
   }
 

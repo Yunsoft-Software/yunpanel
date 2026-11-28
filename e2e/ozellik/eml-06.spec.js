@@ -230,15 +230,15 @@ print(len(active))
 
     // 2. Mail sayfasına git
     await page.goto('/mail');
-    await expect(page.locator('h1:has-text("Mail")')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('h1', { hasText: /^E-posta$/ })).toBeVisible({ timeout: 15000 });
 
     // Mail alan adı ekle butonuna tıkla
-    const addDomainBtn = page.locator('button:has-text("Mail alan adı ekle")').first();
+    const addDomainBtn = page.locator('button:has-text("E-posta alan adı ekle")').first();
     await expect(addDomainBtn).toBeVisible({ timeout: 10000 });
     await addDomainBtn.click();
 
     // Modal açıldığını doğrula
-    const modal = page.locator('dialog.ws-modal, [role="dialog"]').filter({ hasText: 'Posta alan adı ekle' });
+    const modal = page.locator('dialog.ws-modal, [role="dialog"]').filter({ hasText: 'E-posta alan adı ekle' });
     await expect(modal).toBeVisible({ timeout: 10000 });
 
     // Oluşturduğumuz external test alan adını seç
@@ -263,8 +263,8 @@ print(len(active))
     const modeSelect = modal.locator('label:has-text("Yönetim modu") select');
     await modeSelect.selectOption('external');
 
-    // Posta hizmetini oluştur
-    const submitBtn = modal.locator('button[type="submit"]:has-text("Posta hizmetini oluştur")');
+    // E-posta hizmetini oluştur
+    const submitBtn = modal.locator('button[type="submit"]:has-text("E-posta hizmetini oluştur")');
     await expect(submitBtn).toBeEnabled({ timeout: 10000 });
     await submitBtn.click();
 
@@ -279,8 +279,8 @@ print(len(active))
 
     // UI Doğrulaması: "Harici sağlayıcı" rozeti ve yerel mailbox sekmelerinin olmadığı teyit edilir
     await expect(page.locator('.ws-site-meta:has-text("Harici sağlayıcı")')).toBeVisible({ timeout: 15000 });
-    await expect(page.locator('h2:has-text("Harici mail sağlayıcısı"), h3:has-text("Harici mail sağlayıcısı")')).toBeVisible({ timeout: 15000 });
-    await expect(page.locator('text=Posta hesapları harici sağlayıcıda yönetiliyor')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('h2:has-text("Harici e-posta sağlayıcısı"), h3:has-text("Harici e-posta sağlayıcısı")')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('text=E-posta hesapları harici sağlayıcıda yönetiliyor')).toBeVisible({ timeout: 10000 });
 
     // Yerel yönetim sekmelerinin (Posta kutuları, Takma adlar vb.) DOM'da sunulmadığını doğrula
     await expect(page.locator('.ws-tabs a:has-text("Posta kutuları")')).not.toBeVisible();
@@ -300,13 +300,13 @@ print(len(active))
 
     // 2. Mail sayfasına git ve bu site için yerel posta hizmetini ekle
     await page.goto('/mail');
-    await expect(page.locator('h1:has-text("Mail")')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('h1', { hasText: /^E-posta$/ })).toBeVisible({ timeout: 15000 });
 
-    const addDomainBtn = page.locator('button:has-text("Mail alan adı ekle")').first();
+    const addDomainBtn = page.locator('button:has-text("E-posta alan adı ekle")').first();
     await expect(addDomainBtn).toBeVisible({ timeout: 10000 });
     await addDomainBtn.click();
 
-    const modal = page.locator('dialog.ws-modal, [role="dialog"]').filter({ hasText: 'Posta alan adı ekle' });
+    const modal = page.locator('dialog.ws-modal, [role="dialog"]').filter({ hasText: 'E-posta alan adı ekle' });
     await expect(modal).toBeVisible({ timeout: 10000 });
 
     const domainSelect = modal.locator('label:has-text("Alan adı") select');
@@ -329,7 +329,7 @@ print(len(active))
     const modeSelect = modal.locator('label:has-text("Yönetim modu") select');
     await modeSelect.selectOption('local');
 
-    const submitBtn = modal.locator('button[type="submit"]:has-text("Posta hizmetini oluştur")');
+    const submitBtn = modal.locator('button[type="submit"]:has-text("E-posta hizmetini oluştur")');
     await expect(submitBtn).toBeEnabled({ timeout: 10000 });
     await submitBtn.click();
 
@@ -347,8 +347,8 @@ print(len(active))
     await page.waitForURL(/section=configuration/, { timeout: 15000 });
 
     // Host mail configuration panelini doğrula. Gizli Webmail sekmesinde de "Önizleme Oluştur" düğmesi
-    // bulunduğundan kontroller "Sunucu posta ayarları" paneline kapsanır.
-    const configSection = page.locator('section.ws-section').filter({ has: page.locator('h2', { hasText: 'Sunucu posta ayarları' }) });
+    // bulunduğundan kontroller "Sunucu e-posta ayarları" paneline kapsanır.
+    const configSection = page.locator('section.ws-section').filter({ has: page.locator('h2', { hasText: 'Sunucu e-posta ayarları' }) });
     await expect(configSection).toBeVisible({ timeout: 15000 });
 
     // 3. Posta servisini kapatma (Deactivate / Disabled) testi
@@ -371,12 +371,12 @@ print(len(active))
     await applyPreviewBtn.click();
 
     // Onay modalını doldur ve gönder
-    const confirmModal = page.locator('dialog.ws-modal, [role="dialog"]').filter({ hasText: 'Sunucu posta ayarlarını uygula' });
+    const confirmModal = page.locator('dialog.ws-modal, [role="dialog"]').filter({ hasText: 'Sunucu e-posta ayarlarını uygula' });
     await expect(confirmModal).toBeVisible({ timeout: 10000 });
     await fillAndConfirm(confirmModal);
 
     // Job kuyruğa alındı bildirimini ve job tamamlanmasını bekle
-    await expect(page.locator('text=Posta ayarı işlemi sıraya alındı')).toBeVisible({ timeout: 20000 });
+    await expect(page.locator('text=E-posta ayarı işlemi sıraya alındı')).toBeVisible({ timeout: 20000 });
     await waitForMailJobsIdle();
 
     // Fiziksel Sonuç Doğrulaması 1: Alan adı virtual_domains tablosunda devre dışı kalmıştır
@@ -407,7 +407,7 @@ print(len(active))
     await expect(confirmModal).toBeVisible({ timeout: 10000 });
     await fillAndConfirm(confirmModal);
 
-    await expect(page.locator('text=Posta ayarı işlemi sıraya alındı')).toBeVisible({ timeout: 20000 });
+    await expect(page.locator('text=E-posta ayarı işlemi sıraya alındı')).toBeVisible({ timeout: 20000 });
     await waitForMailJobsIdle();
 
     // Fiziksel Sonuç Doğrulaması 2: Alan adı virtual_domains tablosunda tekrar enabled = 1 olmuştur
@@ -458,7 +458,7 @@ print(len(active))
     );
 
     await page.goto(`/mail/${encodeURIComponent(localMailDomainId || 'c46068e1-82f3-4956-aa3f-f1e04d7ff9ee')}?section=configuration`);
-    await expect(page.locator('h2:has-text("Sunucu posta ayarları")')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('h2:has-text("Sunucu e-posta ayarları")')).toBeVisible({ timeout: 15000 });
 
     const catchAllSelector = page.locator('label:has-text("Bulunmayan alıcı"), label:has-text("Catch-all"), label:has-text("Non-existent"), select[name="nonExistentPolicy"]');
     await expect(catchAllSelector).toBeVisible({ timeout: 3000 });

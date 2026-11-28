@@ -187,7 +187,7 @@ test.describe('MON-04 Web/mail/sistem log görüntüleme, filtre/arama ve rotasy
 
     // 4. Mail Servis Loglarını Doğrula (/mail)
     await page.goto('/mail');
-    await expect(page.locator('h1', { hasText: 'Mail' })).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('h1', { hasText: /^E-posta$/ })).toBeVisible({ timeout: 10000 });
 
     const firstMailManage = page.locator('table.ws-mail-table tbody tr a:has-text("Yönet")').first();
     if (await firstMailManage.isVisible({ timeout: 5000 }).catch(() => false)) {
@@ -198,7 +198,7 @@ test.describe('MON-04 Web/mail/sistem log görüntüleme, filtre/arama ve rotasy
       if (await opsTab.isVisible({ timeout: 5000 }).catch(() => false)) {
         await opsTab.click();
 
-        const mailLogsSection = page.locator('section').filter({ has: page.locator('h2:text-is("Posta servis günlükleri")') });
+        const mailLogsSection = page.locator('section').filter({ has: page.locator('h2:text-is("E-posta servis günlükleri")') });
         if (await mailLogsSection.isVisible({ timeout: 8000 }).catch(() => false)) {
           const mailServiceSelect = mailLogsSection.locator('label:has-text("Servis") select');
           await expect(mailServiceSelect).toBeVisible();

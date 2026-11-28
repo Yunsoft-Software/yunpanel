@@ -38,7 +38,7 @@ test.describe('EML-10 Giden posta limitleri, kuyruk ve teslimat tanılama', () =
   test('mutlu yol: Posta kuyruğu izleme, teslimat takibi (delivery tracking), servis logları ve fiziksel Postfix çıktısı', async ({ page }) => {
     // 1. Mail sayfasına git ve yerel mail domainini seç
     await page.goto('/mail');
-    await expect(page.locator('h1:has-text("Mail")')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('h1', { hasText: /^E-posta$/ })).toBeVisible({ timeout: 15000 });
 
     const localDomainRow = page.locator('table.ws-table tbody tr', { hasText: 'Bu sunucuda' }).first();
     await expect(localDomainRow).toBeVisible({ timeout: 15000 });
@@ -87,12 +87,12 @@ test.describe('EML-10 Giden posta limitleri, kuyruk ve teslimat tanılama', () =
     await expect(page).toHaveURL(new RegExp(`section=operations`), { timeout: 10000 });
 
     // A. Postfix mail queue paneli
-    const queueSection = page.locator('section').filter({ has: page.locator('h2', { hasText: 'Postfix posta kuyruğu' }) });
+    const queueSection = page.locator('section').filter({ has: page.locator('h2', { hasText: 'Postfix e-posta kuyruğu' }) });
     await expect(queueSection).toBeVisible({ timeout: 15000 });
     await expect(queueSection.locator('input[placeholder*="kuyruk numarası, gönderen"]')).toBeVisible();
 
-    // B. Posta servis günlükleri paneli
-    const logsSection = page.locator('section').filter({ has: page.locator('h2', { hasText: 'Posta servis günlükleri' }) });
+    // B. E-posta servis günlükleri paneli
+    const logsSection = page.locator('section').filter({ has: page.locator('h2', { hasText: 'E-posta servis günlükleri' }) });
     await expect(logsSection).toBeVisible({ timeout: 15000 });
     const serviceSelect = logsSection.locator('select');
     await expect(serviceSelect).toBeVisible();
@@ -107,7 +107,7 @@ test.describe('EML-10 Giden posta limitleri, kuyruk ve teslimat tanılama', () =
     await expect(testDeliverySection.locator('button:has-text("Test Gönder")')).toBeVisible();
 
     // D. Mail servis bağlantı ve port durumu paneli
-    const connSection = page.locator('section').filter({ has: page.locator('h2', { hasText: 'Mail servis bağlantı ve port durumu' }) });
+    const connSection = page.locator('section').filter({ has: page.locator('h2', { hasText: 'E-posta servis bağlantı ve port durumu' }) });
     await expect(connSection).toBeVisible({ timeout: 15000 });
     await expect(connSection.locator('table')).toBeVisible();
 
@@ -214,7 +214,7 @@ test.describe('EML-10 Giden posta limitleri, kuyruk ve teslimat tanılama', () =
     // 1. Posta kuyruğu yönetiminde mesaj silme veya kuyruğu boşaltma butonları aranır
     await expect(page.locator('nav.ws-tabs')).toBeVisible({ timeout: 15000 });
     await page.locator('nav.ws-tabs a:has-text("Kuyruk ve loglar")').click();
-    const queueSection = page.locator('section').filter({ has: page.locator('h2', { hasText: 'Postfix posta kuyruğu' }) });
+    const queueSection = page.locator('section').filter({ has: page.locator('h2', { hasText: 'Postfix e-posta kuyruğu' }) });
     await expect(queueSection).toBeVisible({ timeout: 10000 });
 
     // Plesk'te bulunan "Flush Queue" (Kuyruğu Boşalt/Gönder) ve "Delete" (Kuyruktan Sil) butonları

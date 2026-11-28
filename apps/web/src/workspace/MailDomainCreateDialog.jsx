@@ -42,12 +42,12 @@ export default function MailDomainCreateDialog({ onCreated, onClose }) {
   }
 
   return (
-    <Modal title="Posta alan adı ekle" onClose={onClose} busy={busy}>
+    <Modal title="E-posta alan adı ekle" onClose={onClose} busy={busy}>
       <form className="ws-form" onSubmit={submit}>
         <ErrorNotice error={error} />
         {candidates.length === 0 ? (
           <div className="ws-notice ws-notice-warn">
-            Posta hizmetini oluşturmak için önce bu yerel sunucuda bir üst seviye alan adı kaydı gerekir.
+            E-posta hizmetini oluşturmak için önce bu yerel sunucuda bir üst seviye alan adı kaydı gerekir.
           </div>
         ) : (
           <fieldset disabled={busy}>
@@ -69,16 +69,16 @@ export default function MailDomainCreateDialog({ onCreated, onClose }) {
                 onChange={(event) => setManagementMode(event.target.value)}
               >
                 <option value="local">Bu sunucuda</option>
-                <option value="external">Harici posta sağlayıcısı</option>
+                <option value="external">Harici e-posta sağlayıcısı</option>
               </select>
             </label>
             <p className="ws-muted">
-              Yerel posta seçildiğinde hizmet bu alan adı için hazırlanıp etkinleştirilir. Sonuç doğrulanana kadar bu pencere açık kalır.
+              Yerel e-posta seçildiğinde hizmet bu alan adı için hazırlanıp etkinleştirilir. Sonuç doğrulanana kadar bu pencere açık kalır.
             </p>
             <footer className="ws-modal-footer">
               <ModalCloseButton disabled={busy}>Vazgeç</ModalCloseButton>
               <Button variant="primary" type="submit" disabled={busy || !selected}>
-                {busy ? 'Kaydediliyor…' : 'Posta hizmetini oluştur'}
+                {busy ? 'Kaydediliyor…' : 'E-posta hizmetini oluştur'}
               </Button>
             </footer>
           </fieldset>

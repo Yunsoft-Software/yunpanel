@@ -44,11 +44,11 @@ function SiteMailWorkspace({ domain, website }) {
     const next = new URLSearchParams(current); next.set('mailDomain', id); next.delete('mailTab'); return next;
   });
   return <div className="ys-resources ys-mail-workspace">
-    <header className="ys-resource-heading"><span className="ys-resource-symbol"><Icon name="mail" size={23} /></span><div><h2>E-posta</h2><p>{domain.primaryDomain} · Bu siteye bağlı posta hesapları</p></div><Button icon="refresh" disabled={state.busy} onClick={load} aria-label="Site e-postasını yenile" /></header>
+    <header className="ys-resource-heading"><span className="ys-resource-symbol"><Icon name="mail" size={23} /></span><div><h2>E-posta</h2><p>{domain.primaryDomain} · Bu siteye bağlı e-posta hesapları</p></div><Button icon="refresh" disabled={state.busy} onClick={load} aria-label="Site e-postasını yenile" /></header>
     <ErrorNotice error={state.error} />
-    {state.busy && !state.loaded && <div className="ws-loading" role="status"><span className="ws-spinner" />Posta alan adları yükleniyor…</div>}
-    {state.items.length > 1 && <label className="ys-mail-domain-select">Posta alan adı<select value={selected?.id ?? ''} onChange={(event) => choose(event.target.value)}>{state.items.map((item) => <option value={item.id} key={item.id}>{item.domainName}</option>)}</select></label>}
-    {state.loaded && !selected && <Section title="Posta hizmeti"><EmptyState icon="mail" title="Bu siteye bağlı e-posta hizmeti yok" detail="Site için yerel posta veya harici sağlayıcı henüz yapılandırılmamış. Sunucu yöneticisi bu siteye posta hizmeti bağladıktan sonra hesaplarınızı burada yönetebilirsiniz." /></Section>}
+    {state.busy && !state.loaded && <div className="ws-loading" role="status"><span className="ws-spinner" />E-posta alan adları yükleniyor…</div>}
+    {state.items.length > 1 && <label className="ys-mail-domain-select">E-posta alan adı<select value={selected?.id ?? ''} onChange={(event) => choose(event.target.value)}>{state.items.map((item) => <option value={item.id} key={item.id}>{item.domainName}</option>)}</select></label>}
+    {state.loaded && !selected && <Section title="E-posta hizmeti"><EmptyState icon="mail" title="Bu siteye bağlı e-posta hizmeti yok" detail="Site için yerel e-posta veya harici sağlayıcı henüz yapılandırılmamış. Sunucu yöneticisi bu siteye e-posta hizmeti bağladıktan sonra hesaplarınızı burada yönetebilirsiniz." /></Section>}
     {selected && <fieldset className="ys-mail-domain-panels" disabled={!canManage || state.busy || Boolean(state.error)}><SiteMailDomain key={selected.id} domain={selected} isOwner={isOwner} /></fieldset>}
   </div>;
 }

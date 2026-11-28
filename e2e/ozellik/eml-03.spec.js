@@ -38,7 +38,7 @@ test.describe('EML-03 Otomatik yanıt ve tatil mesajları', () => {
   test('mutlu yol: Mail arayüzü ve posta kutusu işlemleri doğrulanır; mevcut posta kutusu kontrolleri aktiftir', async ({ page }) => {
     // 1. Mail sayfasına git ve yerel mail domainini seç
     await page.goto('/mail');
-    await expect(page.locator('h1:has-text("Mail")')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('h1', { hasText: /^E-posta$/ })).toBeVisible({ timeout: 15000 });
 
     const localDomainRow = page.locator('table.ws-table tbody tr', { hasText: 'Bu sunucuda' }).first();
     await expect(localDomainRow).toBeVisible({ timeout: 15000 });

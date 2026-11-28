@@ -8,9 +8,9 @@ const STEP_LABELS = Object.freeze({
   application: 'Uygulama kaydı', website: 'Site kaydı', primary_domain: 'Alan adı kaydı',
   unix_identity: 'Site kullanıcısı', website_paths: 'Site dosya alanı',
   dns_zone: 'DNS bölgesi', nginx: 'Web sunucusu yapılandırması',
-  mail_domain: 'Posta alan adı', mail_domain_metadata: 'Posta alan adı kaydı',
-  mail_config: 'Posta yapılandırması', mail_dkim_key: 'DKIM anahtarı',
-  mail_dns_reapply: 'Posta DNS kayıtları', roundcube_mapping: 'Webmail bağlantısı',
+  mail_domain: 'E-posta alan adı', mail_domain_metadata: 'E-posta alan adı kaydı',
+  mail_config: 'E-posta yapılandırması', mail_dkim_key: 'DKIM anahtarı',
+  mail_dns_reapply: 'E-posta DNS kayıtları', roundcube_mapping: 'Webmail bağlantısı',
   webmail_certificate: 'Webmail sertifikası',
   elfinder: 'Dosya yöneticisi', sftp: 'Dosya aktarımı erişimi', runtime: 'Yayın dosyaları',
   php_bootstrap: 'Site dosyaları', php_runtime: 'PHP hizmeti', node_release: 'Uygulama dosyaları',
@@ -36,7 +36,7 @@ export function SiteCreateProgress({ state }) {
       `${STATE_LABELS[step.state] ?? 'Bilinmiyor'}${step.required ? '' : ' · İsteğe bağlı'}`,
     ])} /></>}
     {!busy && state.created && <p role="status">{state.phase === 'ready'
-      ? 'Kurulum planındaki zorunlu adımlar tamamlandı. Yayın, SSL ve posta durumunu ilgili site araçlarından doğrulayın.'
+      ? 'Kurulum planındaki zorunlu adımlar tamamlandı. Yayın, SSL ve e-posta durumunu ilgili site araçlarından doğrulayın.'
       : state.phase === 'partial'
         ? 'Kayıt oluşturuldu, bazı adımlar kısmi başarıyla tamamlandı. Detayları Genel Bakış bölümünden inceleyin.'
         : 'Site kaydı korundu. Tamamlanmayan veya doğrulanamayan adımları Genel Bakış bölümünden inceleyin.'}</p>}

@@ -93,7 +93,7 @@ export function dnsRecordDeletePayload(rrset, zoneName, serial) {
 }
 
 export function dnsSourceLabel(source) {
-  return ({ template: 'Bölge şablonu', runtime: 'Uygulama', mail: 'Posta', manual: 'Elle eklenen' })[source] ?? 'Bilinmiyor';
+  return ({ template: 'Bölge şablonu', runtime: 'Uygulama', mail: 'E-posta', manual: 'Elle eklenen' })[source] ?? 'Bilinmiyor';
 }
 
 export function dnssecPresentation(status) {

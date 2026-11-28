@@ -44,7 +44,7 @@ const ZONE_KIND_LABELS = Object.freeze({
 const RECORD_SOURCE_LABELS = Object.freeze({
   template: 'Bölge Şablonu',
   runtime: 'Uygulama',
-  mail: 'E-Posta',
+  mail: 'E-posta',
   manual: 'Özel',
 });
 

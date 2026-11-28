@@ -194,7 +194,7 @@ export function formatServiceProfileLabel(profile) {
     case 'web':
       return 'Web (HTTP/HTTPS)';
     case 'mail':
-      return 'E-Posta';
+      return 'E-posta';
     case 'dns':
       return 'DNS (53)';
     case 'custom':
@@ -220,7 +220,7 @@ export function checkPortProfileAllowed(portNum, serviceProfiles = {}) {
   if (MAIL_PORTS.includes(p) && !serviceProfiles.localMail) {
     return {
       allowed: false,
-      reason: 'Yerel E-Posta profili kapalı olduğu için e-posta portları açılamaz.',
+      reason: 'Yerel e-posta profili kapalı olduğu için e-posta portları açılamaz.',
     };
   }
   if (DNS_PORTS.includes(p) && !serviceProfiles.authoritativeDns) {

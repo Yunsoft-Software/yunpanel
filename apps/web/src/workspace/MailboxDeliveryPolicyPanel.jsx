@@ -6,8 +6,8 @@ import { useUnsavedChanges } from './UnsavedChanges.jsx';
 
 const EMPTY_POLICY = { vacation: null, allow: [], deny: [] };
 const STALE = 'stale_mailbox_revision';
-const DISABLED_SAVED_NOTICE = 'Teslimat ayarları kaydedildi. Posta alan adı kapalı olduğu için alan adı etkinleştirildiğinde uygulanacak.';
-const DISABLED_INFO_NOTICE = 'Posta alan adı kapalı. Kaydedilen teslimat ayarları alan adı etkinleştirildiğinde uygulanır.';
+const DISABLED_SAVED_NOTICE = 'Teslimat ayarları kaydedildi. E-posta alan adı kapalı olduğu için alan adı etkinleştirildiğinde uygulanacak.';
+const DISABLED_INFO_NOTICE = 'E-posta alan adı kapalı. Kaydedilen teslimat ayarları alan adı etkinleştirildiğinde uygulanır.';
 const ERRORS = {
   [STALE]: 'Posta kutusu değişti. Devam etmek için güncel ayarları yükleyin.',
   invalid_mailbox_address: 'Gönderici listelerindeki e-posta adreslerini kontrol edin.',
@@ -143,7 +143,7 @@ export default function MailboxDeliveryPolicyPanel({ mailbox, domainStatus = 'en
       }, 'delivery-policy', { signal });
       if (signal.aborted) return;
       setNeedsApply(false);
-      setNotice('Teslimat ayarları kaydedildi ve posta hizmetine uygulandı.');
+      setNotice('Teslimat ayarları kaydedildi ve e-posta hizmetine uygulandı.');
       onChanged?.();
     } catch (failure) {
       if (signal.aborted || failure.name === 'AbortError' || failure.cause?.name === 'AbortError') return;
@@ -179,7 +179,7 @@ export default function MailboxDeliveryPolicyPanel({ mailbox, domainStatus = 'en
       await change.reapply('delivery-policy', { signal });
       if (signal.aborted) return;
       setNeedsApply(false);
-      setNotice('Teslimat ayarları posta hizmetine uygulandı.');
+      setNotice('Teslimat ayarları e-posta hizmetine uygulandı.');
       onChanged?.();
     } catch (failure) {
       if (signal.aborted || failure.name === 'AbortError' || failure.cause?.name === 'AbortError') return;
@@ -211,7 +211,7 @@ export default function MailboxDeliveryPolicyPanel({ mailbox, domainStatus = 'en
   }
 
   let message = error && (ERRORS[error.code] ?? ERRORS[error.cause?.code] ?? 'Teslimat ayarları işlenemedi.');
-  if (error?.saved) message = 'Ayarlar kaydedildi. Posta hizmetine uygulanması tamamlanmadı.';
+  if (error?.saved) message = 'Ayarlar kaydedildi. E-posta hizmetine uygulanması tamamlanmadı.';
   if (stale) {
     message = (pending || needsApply || error?.saved)
       ? 'Posta kutusu değişti. Güncel ayarları yükleyip yeniden uygulayın.'
@@ -240,7 +240,7 @@ export default function MailboxDeliveryPolicyPanel({ mailbox, domainStatus = 'en
           </div>
           <div className="ws-actions">
             <Button type="submit" variant="primary" disabled={!dirty}>Ayarları kaydet</Button>
-            {!dirty && !pending && needsApply && !disabledDomain && <Button type="button" onClick={reapply}>Posta hizmetine uygula</Button>}
+            {!dirty && !pending && needsApply && !disabledDomain && <Button type="button" onClick={reapply}>E-posta hizmetine uygula</Button>}
             {configured && <Button type="button" variant="danger" onClick={() => setConfirm('clear')}>Ayarları temizle</Button>}
           </div>
         </fieldset>

@@ -23,7 +23,7 @@ export function navigationGroups(canManage, isOwner = true, isReseller = false, 
     : [['/websites', 'Web Siteleri', 'globe']];
   if (canManage) {
     items.push(
-      ['/mail', 'Posta', 'mail'],
+      ['/mail', 'E-posta', 'mail'],
       ['/files', 'Dosyalar', 'folder'],
       ['/databases', 'Veritabanları', 'database'],
       ['/statistics', 'İstatistikler', 'dashboard'],
@@ -140,7 +140,7 @@ const DAILY_SITE_TASKS = Object.freeze([
     label: 'E-posta',
     icon: 'mail',
     globalRoute: '/mail',
-    globalLabel: 'Posta',
+    globalLabel: 'E-posta',
     keywords: ['posta', 'e-posta', 'eposta', 'mail', 'mailbox', 'email'],
   }),
   Object.freeze({
@@ -307,7 +307,7 @@ export const tabKey = (tab) => (Array.isArray(tab) ? tab[0] : (tab?.id ?? tab?.k
 const siteGroups = [
   { id: 'dashboard', label: 'Site', icon: 'dashboard', keys: ['overview', 'files', 'databases', 'resources', 'ssl', 'node', 'php', 'wordpress', 'deploy', 'logs', 'analytics', 'backup'] },
   { id: 'hosting', label: 'Barındırma ve DNS', icon: 'globe', keys: ['hosting', 'dns', 'settings', 'domains', 'access', 'terminal', 'cron'] },
-  { id: 'mail', label: 'Posta', icon: 'mail', keys: ['mail'] },
+  { id: 'mail', label: 'E-posta', icon: 'mail', keys: ['mail'] },
 ];
 export function groupSiteTabs(tabs = []) {
   if (!Array.isArray(tabs)) return [];

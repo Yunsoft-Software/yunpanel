@@ -160,7 +160,7 @@ test.describe('UX-01 Plesk görev yerleşimi ve tüm rollerin doğru menüsü', 
     await overviewLink.click();
     await page.waitForURL(new RegExp(`/websites/${resolvedDomainId}`), { timeout: 15000 });
 
-    // 3 Plesk görev grubu: Site, Barındırma ve DNS, Posta (3 araç grubu ve ilgili sekmeler)
+    // 3 Plesk görev grubu: Site, Barındırma ve DNS, E-posta (3 araç grubu ve ilgili sekmeler)
     const siteNav = page.locator('.ws-plesk-site-navigation');
     await expect(siteNav).toBeVisible({ timeout: 15000 });
     await expect(siteNav.locator('.ws-site-tool-group')).toHaveCount(3);

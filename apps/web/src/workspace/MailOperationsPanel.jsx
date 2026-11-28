@@ -31,10 +31,10 @@ function RoundcubePanel() {
     } catch (failure) { if (failure.name !== 'AbortError') setError(failure.message); }
     finally { setBusy(false); }
   }
-  return <Section title="Roundcube webmail" description="Posta sunucusu sertifikası ve gizli anahtarlarla oluşturulan Roundcube, PHP-FPM ve Nginx ayarları."><div className="ws-section-body"><ErrorNotice error={error} />{notice && <p className="ws-notice" role="status">{notice}</p>}{preview === undefined ? <div className="ws-loading"><span className="ws-spinner" />Roundcube durumu yükleniyor…</div> : <><KeyValues items={[
+  return <Section title="Roundcube webmail" description="E-posta sunucusu sertifikası ve gizli anahtarlarla oluşturulan Roundcube, PHP-FPM ve Nginx ayarları."><div className="ws-section-body"><ErrorNotice error={error} />{notice && <p className="ws-notice" role="status">{notice}</p>}{preview === undefined ? <div className="ws-loading"><span className="ws-spinner" />Roundcube durumu yükleniyor…</div> : <><KeyValues items={[
     ['Hazır', <Badge key="ready" state={preview.readyToApply ? 'active' : 'warning'}>{preview.readyToApply ? 'uygulanabilir' : 'hazırlık gerekli'}</Badge>],
     ['Web adresi', preview.webEndpoint ?? '—'],
-    ['Posta sunucusu adı', preview.mailHostname ?? '—'],
+    ['E-posta sunucusu adı', preview.mailHostname ?? '—'],
     ['Önizleme SHA-256', preview.sha256 ?? '—'],
     ['Yapılandırma SHA-256', preview.configuration?.sha256 ?? '—'],
     ['FPM SHA-256', preview.fpm?.sha256 ?? '—'],
@@ -68,7 +68,7 @@ function ServiceConnectionDiagnosticsPanel({ serverId }) {
   const protocols = diagnostics?.protocols?.protocols ?? [];
 
   return (
-    <Section title="Mail servis bağlantı ve port durumu" description="Sistem genelinde SMTP, IMAP ve Submission port dinleme durumları, TLS protokol gereksinimleri.">
+    <Section title="E-posta servis bağlantı ve port durumu" description="Sistem genelinde SMTP, IMAP ve Submission port dinleme durumları, TLS protokol gereksinimleri.">
       <div className="ws-section-body">
         <ErrorNotice error={error} />
         <div className="ws-actions">
@@ -184,7 +184,7 @@ function QueuePanel({ serverId }) {
   useEffect(() => { load(); }, [serverId]);
   const items = queue?.entries ?? [];
   return (
-    <Section title="Postfix posta kuyruğu" description="Bekleyen ve işlenen Postfix e-posta kuyruğu.">
+    <Section title="Postfix e-posta kuyruğu" description="Bekleyen ve işlenen Postfix e-posta kuyruğu.">
       <div className="ws-section-body">
         <ErrorNotice error={error} />
         <form
@@ -273,7 +273,7 @@ function LogsPanel({ serverId }) {
   }, [serverId, service, search]);
   useEffect(() => { load(); }, [serverId, service]);
   return (
-    <Section title="Posta servis günlükleri" description="Postfix, Dovecot ve Rspamd servis günlükleri.">
+    <Section title="E-posta servis günlükleri" description="Postfix, Dovecot ve Rspamd servis günlükleri.">
       <div className="ws-section-body">
         <ErrorNotice error={error} />
         <form
@@ -327,6 +327,6 @@ function LogsPanel({ serverId }) {
 export default function MailOperationsPanel() {
   const { servers, isOwner } = useWorkspace();
   const server = servers.items.length === 1 ? servers.items[0] : null;
-  return <><RoundcubePanel />{server ? <>{isOwner && <ServiceConnectionDiagnosticsPanel serverId={server.id} />}{isOwner && <><QueuePanel serverId={server.id} /><LogsPanel serverId={server.id} /></>}{isOwner && <ServiceTestDeliveryPanel serverId={server.id} />}{isOwner && <SmarthostPanel serverId={server.id} />}</> : <Section title="Posta hizmeti"><EmptyState icon="server" title="Yerel sunucu kimliği bulunamadı" detail="Yerel sunucu bağlantısı hazır olduğunda posta kuyruğu ve servis günlükleri burada görüntülenir." /></Section>}</>;
+  return <><RoundcubePanel />{server ? <>{isOwner && <ServiceConnectionDiagnosticsPanel serverId={server.id} />}{isOwner && <><QueuePanel serverId={server.id} /><LogsPanel serverId={server.id} /></>}{isOwner && <ServiceTestDeliveryPanel serverId={server.id} />}{isOwner && <SmarthostPanel serverId={server.id} />}</> : <Section title="E-posta hizmeti"><EmptyState icon="server" title="Yerel sunucu kimliği bulunamadı" detail="Yerel sunucu bağlantısı hazır olduğunda e-posta kuyruğu ve servis günlükleri burada görüntülenir." /></Section>}</>;
 }
 

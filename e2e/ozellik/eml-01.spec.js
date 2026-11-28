@@ -103,7 +103,7 @@ print(len(active))
   test('mutlu yol: Mailbox CRUD, kota belirleme, parola güncelleme ve Dovecot fiziksel doğrulama', async ({ page }) => {
     // 1. Mail sayfasına git ve yerel mail domainini bul
     await page.goto('/mail');
-    await expect(page.locator('h1:has-text("Mail")')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('h1', { hasText: /^E-posta$/ })).toBeVisible({ timeout: 15000 });
 
     const localDomainRow = page.locator('table.ws-table tbody tr', { hasText: 'Bu sunucuda' }).first();
     await expect(localDomainRow).toBeVisible({ timeout: 15000 });
@@ -279,7 +279,7 @@ print(len(active))
 
   test('hatalı girdi: geçersiz e-posta formatı reddedilir ve hesap oluşturulmaz', async ({ page }) => {
     await page.goto('/mail');
-    await expect(page.locator('h1:has-text("Mail")')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('h1', { hasText: /^E-posta$/ })).toBeVisible({ timeout: 15000 });
 
     const localDomainRow = page.locator('table.ws-table tbody tr', { hasText: 'Bu sunucuda' }).first();
     await expect(localDomainRow).toBeVisible({ timeout: 15000 });

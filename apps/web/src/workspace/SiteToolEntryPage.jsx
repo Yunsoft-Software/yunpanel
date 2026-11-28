@@ -4,7 +4,7 @@ import { CollectionNotice, EmptyState, LinkButton, PageHeading, Section } from '
 import { resolveSiteToolEntry } from './site-tool-entry-model.js';
 
 const TOOL_META = {
-  mail: { title: 'Posta', icon: 'mail' },
+  mail: { title: 'E-posta', icon: 'mail' },
   databases: { title: 'Veritabanları', icon: 'database' },
   statistics: { title: 'İstatistikler', icon: 'dashboard' },
   analytics: { title: 'İstatistikler', icon: 'dashboard' },

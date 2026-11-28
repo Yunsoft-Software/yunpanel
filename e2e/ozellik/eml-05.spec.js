@@ -38,7 +38,7 @@ test.describe('EML-05 Mailing list ve üyelik yönetimi; OS/eklenti matrisi', ()
   test('mutlu yol: Mail arayüzü ve mevcut posta servislerinin çalışırlığı doğrulanır, EML-05 sistem capability durumu incelenir', async ({ page }) => {
     // 1. Mail sayfasına git ve yerel mail alan adını doğrula
     await page.goto('/mail');
-    await expect(page.locator('h1:has-text("Mail")')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('h1', { hasText: /^E-posta$/ })).toBeVisible({ timeout: 15000 });
 
     const localDomainRow = page.locator('table.ws-table tbody tr', { hasText: 'Bu sunucuda' }).first();
     await expect(localDomainRow).toBeVisible({ timeout: 15000 });
@@ -56,7 +56,7 @@ test.describe('EML-05 Mailing list ve üyelik yönetimi; OS/eklenti matrisi', ()
     expect(mailDomainId).toBeTruthy();
 
     // 2. Mevcut e-posta yönetim sekmelerinin çalıştığını doğrula
-    const tabNav = page.locator('nav.ws-tabs[aria-label="Mail yönetimi"]');
+    const tabNav = page.locator('nav.ws-tabs[aria-label="E-posta yönetimi"]');
     await expect(tabNav).toBeVisible({ timeout: 15000 });
     await expect(tabNav.locator('text=Posta kutuları')).toBeVisible({ timeout: 5000 });
     await expect(tabNav.locator('text=Webmail')).toBeVisible({ timeout: 5000 });
@@ -124,7 +124,7 @@ test.describe('EML-05 Mailing list ve üyelik yönetimi; OS/eklenti matrisi', ()
     await page.waitForURL(/\/mail\/[^/?]+/, { timeout: 15000 });
 
     // 2. Plesk'te yer alan "Posta Listeleri" (Mailing Lists) sekmesi veya arayüz butonu
-    const tabNav = page.locator('nav.ws-tabs[aria-label="Mail yönetimi"]');
+    const tabNav = page.locator('nav.ws-tabs[aria-label="E-posta yönetimi"]');
     await expect(tabNav).toBeVisible({ timeout: 15000 });
 
     const mailingListTab = tabNav.locator('a, button').filter({
