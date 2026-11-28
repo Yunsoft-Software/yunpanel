@@ -44,7 +44,7 @@ test('primary navigation exposes working modules instead of placeholder destinat
   ]);
   assert.match(layout, /navigationGroups/);
   assert.match(uxModel, /\['\/docker', 'Docker/);
-  assert.match(uxModel, /\['\/mail', 'Posta', 'mail'\]/);
+  assert.match(uxModel, /\['\/mail', 'E-posta', 'mail'\]/);
   assert.doesNotMatch(uxModel, /\['\/audit', 'Denetim', 'shield'\]/);
   assert.match(operations, /LinkButton to="\/audit"/);
   assert.match(app, /path: 'docker', element: (?:owner|manage)\(<DockerProjectsPage \/>\)/);
@@ -73,7 +73,7 @@ test('primary navigation exposes working modules instead of placeholder destinat
   const tabs = new Map(SITE_TABS);
   for (const [key, label] of [['cron', 'Zamanlanmış Görevler'], ['backup', 'Yedekleme ve Geri Yükleme'],
     ['databases', 'Veritabanları'], ['files', 'Dosyalar']]) assert.equal(tabs.get(key), label);
-  assert.match(tabs.get('mail'), /^(?:Posta|E-posta)$/);
+  assert.match(tabs.get('mail'), /^E-posta$/);
 });
 
 test('mail route exposes domain, mailbox, alias, configuration, DKIM, queue, logs and Roundcube controls', async () => {

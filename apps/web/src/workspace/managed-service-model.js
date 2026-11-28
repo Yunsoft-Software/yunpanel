@@ -3,7 +3,7 @@ const CATEGORY_LABELS = Object.freeze({
   database: 'Veritabanı',
   containers: 'Container',
   scheduler: 'Zamanlayıcı',
-  mail: 'Mail',
+  mail: 'E-posta',
   database_tool: 'Veritabanı aracı',
   file_tool: 'Dosya yöneticisi',
   backup_tool: 'Yedekleme aracı',

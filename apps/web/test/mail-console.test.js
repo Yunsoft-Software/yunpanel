@@ -31,7 +31,7 @@ test('mail listing has real filtering and pagination without pretending external
   assert.match(source, /paginateConsoleItems\(filtered/);
   assert.match(source, /item\.managementMode === mode/);
   assert.match(source, /domain\.managementMode === 'local'/);
-  assert.match(source, /Harici mail sağlayıcısı/);
+  assert.match(source, /Harici e-posta sağlayıcısı/);
   assert.doesNotMatch(source, /window\.open|localStorage|sessionStorage/);
 });
 
@@ -191,7 +191,7 @@ test('/mail listing has search with Turkish casing, mode filtering, and paginati
   assert.ok(container.textContent.includes('1 sonuç'), 'Should have exactly 1 match');
 
   // 4. Mode filter: switch to 'local'
-  const modeSelect = container.querySelectorAll((el) => el.tagName === 'SELECT' && el.attributes?.['aria-label'] === 'Mail yönetim modu')[0];
+  const modeSelect = container.querySelectorAll((el) => el.tagName === 'SELECT' && el.attributes?.['aria-label'] === 'E-posta yönetim modu')[0];
   assert.ok(modeSelect, 'Mode filter select must exist');
 
   await act(async () => {

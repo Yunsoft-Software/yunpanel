@@ -577,10 +577,10 @@ export default function FirewallPage() {
                   </p>
                 </div>
 
-                {/* Yerel E-Posta */}
+                {/* Yerel e-posta */}
                 <div className="ws-firewall-profile-card">
                   <div className="ws-firewall-profile-head">
-                    <strong>Yerel E-Posta</strong>
+                    <strong>Yerel e-posta</strong>
                     <Badge state={profilesRes.data.localMail ? 'active' : 'stale'}>
                       {profilesRes.data.localMail ? 'Etkin' : 'Devre Dışı'}
                     </Badge>

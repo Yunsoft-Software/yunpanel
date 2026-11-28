@@ -25,7 +25,7 @@ test('navigationGroups: Owner sees Plesk task hierarchy in exact canonical order
 
   const expectedItems = [
     ['/websites', 'Web Siteleri', 'globe'],
-    ['/mail', 'Posta', 'mail'],
+    ['/mail', 'E-posta', 'mail'],
     ['/files', 'Dosyalar', 'folder'],
     ['/databases', 'Veritabanları', 'database'],
     ['/statistics', 'İstatistikler', 'dashboard'],
@@ -54,7 +54,7 @@ test('navigationGroups: Reseller sees Bayi Menüsü with Müşterilerim, Siteler
   const expectedItems = [
     ['/customers', 'Müşterilerim', 'user'],
     ['/websites', 'Sitelerim', 'globe'],
-    ['/mail', 'Posta', 'mail'],
+    ['/mail', 'E-posta', 'mail'],
     ['/files', 'Dosyalar', 'folder'],
     ['/databases', 'Veritabanları', 'database'],
     ['/statistics', 'İstatistikler', 'dashboard'],
@@ -80,7 +80,7 @@ test('navigationGroups: Customer sees Müşteri Menüsü with Web Siteleri and s
 
   const expectedItems = [
     ['/websites', 'Web Siteleri', 'globe'],
-    ['/mail', 'Posta', 'mail'],
+    ['/mail', 'E-posta', 'mail'],
     ['/files', 'Dosyalar', 'folder'],
     ['/databases', 'Veritabanları', 'database'],
     ['/statistics', 'İstatistikler', 'dashboard'],
@@ -107,7 +107,7 @@ test('navigationGroups: Site Manager / limited non-owner sees site-scoped tools 
 
   const expectedItems = [
     ['/websites', 'Web Siteleri', 'globe'],
-    ['/mail', 'Posta', 'mail'],
+    ['/mail', 'E-posta', 'mail'],
     ['/files', 'Dosyalar', 'folder'],
     ['/databases', 'Veritabanları', 'database'],
     ['/statistics', 'İstatistikler', 'dashboard'],

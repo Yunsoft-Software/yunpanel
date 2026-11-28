@@ -88,7 +88,7 @@ export default function DashboardPage() {
   const quicklinks = [
     ['/websites/new', 'Site ekle', 'Yeni çalışma alanı', 'plus'],
     ['/databases', 'Veritabanları', 'phpMyAdmin ve erişim', 'database'],
-    ['/mail', 'Mail hesapları', 'Posta ve webmail', 'mail'],
+    ['/mail', 'E-posta hesapları', 'Posta kutuları ve webmail', 'mail'],
     isOwner ? ['/servers', 'Sunucu', 'Servisler ve terminal', 'server'] : ['/websites', 'Sitelerim', 'Dosyalar ve uygulamalar', 'globe'],
   ];
   return <>
