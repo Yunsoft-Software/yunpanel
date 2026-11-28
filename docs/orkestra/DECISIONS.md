@@ -84,3 +84,7 @@
 ## 2026-11-28 · T969 Docker dokümanı için yunsoft.com yayın onayı
 - **Karar:** T969 Docker volume seçimi paragrafı (TR/EN `docker.md`) yunsoft.com'a yayımlanır. Kapsam T959 istisnasıyla aynı: yalnız senior, yalnız YunPanel `0.3.0` doküman dosyaları (`content/docs/yunpanel/0.3.0/`, `public/docs-assets/yunpanel/0.3.0/`, `registry.json` içindeki YunPanel kaydı). Önce yedek, sonra HTTP ve içerik doğrulaması. `.44`'te başka hiçbir şey değişmez.
 - **Onaylayan:** İNSAN (28-11-2026 sohbet: "dokümanı yunsoft.com'a yükle")
+
+## 2026-11-28 · Tasarım düzeltmeleri
+- **Karar:** `.28` panel gezisinde bulunan tasarım sorunları T977–T981 görevleriyle düzeltilir ([görevler](../gorevler/tasarim-20261128.md)). İş arayüz katmanındadır; davranış, API ve onay akışları değişmez. İşi senior'ın başlattığı Claude alt ajanları ayrı worktree'lerde yapar; senior birleştirir, doğrular ve `.28`'de ekran görüntüleriyle karşılaştırır.
+- **Onaylayan:** İNSAN (28-11-2026 sohbet: "Evet, başla")
