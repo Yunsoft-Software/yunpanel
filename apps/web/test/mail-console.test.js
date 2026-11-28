@@ -262,7 +262,7 @@ test('mail detail mounts all 6 real subpanels concurrently with section tab togg
   // Verify authentic content of each real subpanel
   assert.ok(panes[0].textContent.includes('admin@şirket-ana.com'), 'Pane 0 contains real MailboxesPanel data');
   assert.ok(panes[1].textContent.includes('Roundcube Webmail'), 'Pane 1 contains real MailWebmailPanel data');
-  assert.ok(panes[2].textContent.includes('Mail aliasları'), 'Pane 2 contains real MailAliasesPanel data');
+  assert.ok(panes[2].textContent.includes('E-posta takma adları'), 'Pane 2 contains real MailAliasesPanel data');
   assert.ok(panes[3].textContent.includes('DKIM') && panes[3].textContent.includes('rsa2048'), 'Pane 3 contains real MailDkimDiagnosticsPanel data');
   assert.ok(panes[4].textContent.includes('Sunucu e-posta ayarları'), 'Pane 4 contains real MailConfigurationPanel data');
   assert.ok(panes[5].textContent.includes('Teslimat takibi'), 'Pane 5 contains real MailDeliveryTrackingPanel');

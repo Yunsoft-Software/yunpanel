@@ -302,7 +302,7 @@ test.describe('TLS-01 Ücretsiz ACME issue, renew ve otomatik yenileme', () => {
     // Alt alan adı kutularını kaldır (DNS kaydı yalnızca kök domain için var)
     const wwwCheck = sslSection.locator('label:has-text("ve alan adını koru") input[type="checkbox"]');
     const webmailCheck = sslSection.locator('label:has-text("webmail arayüzünü koru") input[type="checkbox"]');
-    const sslMailCheck = sslSection.locator('label:has-text("posta sunucusunu koru") input[type="checkbox"]');
+    const sslMailCheck = sslSection.locator('label:has-text("e-posta sunucusunu koru") input[type="checkbox"]');
     if (await wwwCheck.isChecked().catch(() => false)) await wwwCheck.uncheck();
     if (await webmailCheck.isChecked().catch(() => false)) await webmailCheck.uncheck();
     if (await sslMailCheck.isChecked().catch(() => false)) await sslMailCheck.uncheck();

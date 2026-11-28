@@ -226,8 +226,8 @@ test.describe('TLS-02 Wildcard/DNS-01, SAN ve www/mail/webmail kapsamı', () => 
     // Alt alan adı seçenekleri (www, webmail, mail, assignToMail, wildcard)
     const wwwCheckbox = page.locator('label:has-text("ve alan adını koru") input[type="checkbox"]');
     const webmailCheckbox = page.locator('label:has-text("webmail arayüzünü koru") input[type="checkbox"]');
-    const mailCheckbox = page.locator('label:has-text("posta sunucusunu koru") input[type="checkbox"]');
-    const assignMailCheckbox = page.locator('label:has-text("Sertifikayı posta alan adına ata") input[type="checkbox"]');
+    const mailCheckbox = page.locator('label:has-text("e-posta sunucusunu koru") input[type="checkbox"]');
+    const assignMailCheckbox = page.locator('label:has-text("Sertifikayı e-posta alan adına ata") input[type="checkbox"]');
     const wildcardCheckbox = page.locator('label:has-text("Joker sertifika çıkar") input[type="checkbox"]');
 
     await expect(wwwCheckbox).toBeVisible();

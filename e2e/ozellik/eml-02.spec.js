@@ -213,7 +213,7 @@ test.describe('EML-02 Alias, forwarding ve yerel kopya tercihleri', () => {
     await expect(aliasTab).toBeVisible({ timeout: 10000 });
     await aliasTab.click();
 
-    const aliasesSection = page.locator('section').filter({ has: page.locator('h2', { hasText: 'Mail aliasları' }) });
+    const aliasesSection = page.locator('section').filter({ has: page.locator('h2', { hasText: 'E-posta takma adları' }) });
     await expect(aliasesSection).toBeVisible({ timeout: 15000 });
 
     // Alias oluştur
@@ -262,7 +262,7 @@ test.describe('EML-02 Alias, forwarding ve yerel kopya tercihleri', () => {
     const deleteAliasBtn = aliasRow.locator('button:has-text("Sil")');
     await deleteAliasBtn.click();
 
-    const deleteAliasModal = page.locator('.ws-modal', { hasText: 'Mail aliasını sil' });
+    const deleteAliasModal = page.locator('.ws-modal', { hasText: 'E-posta takma adını sil' });
     await expect(deleteAliasModal).toBeVisible({ timeout: 5000 });
     await fillAndConfirm(deleteAliasModal, 'Aliası sil');
     await expect(deleteAliasModal).not.toBeVisible({ timeout: 45000 });
@@ -406,7 +406,7 @@ test.describe('EML-02 Alias, forwarding ve yerel kopya tercihleri', () => {
     await expect(aliasTab).toBeVisible({ timeout: 10000 });
     await aliasTab.click();
 
-    const aliasesSection = page.locator('section').filter({ has: page.locator('h2', { hasText: 'Mail aliasları' }) });
+    const aliasesSection = page.locator('section').filter({ has: page.locator('h2', { hasText: 'E-posta takma adları' }) });
     await expect(aliasesSection).toBeVisible({ timeout: 15000 });
 
     const createAliasBtn = aliasesSection.locator('button:has-text("Alias oluştur")').first();

@@ -205,7 +205,7 @@ print(len(active))
     await expect(deleteBtn).toBeVisible({ timeout: 10000 });
     await deleteBtn.click();
 
-    const removalSection = page.locator('section').filter({ has: page.locator('h2', { hasText: `Posta hesabını sil: ${fullAddress}` }) });
+    const removalSection = page.locator('section').filter({ has: page.locator('h2', { hasText: `E-posta hesabını sil: ${fullAddress}` }) });
     await expect(removalSection).toBeVisible({ timeout: 15000 });
 
     // Adım 8a: MailboxAccessPreparation - Hesabı kapat
@@ -257,7 +257,7 @@ print(len(active))
     await expect(finalizeBtn).toBeEnabled({ timeout: 35000 });
     await finalizeBtn.click();
 
-    const finalizeModal = page.locator('.ws-modal', { hasText: 'Posta hesabını kaldır' });
+    const finalizeModal = page.locator('.ws-modal', { hasText: 'E-posta hesabını kaldır' });
     await expect(finalizeModal).toBeVisible({ timeout: 5000 });
     await fillAndConfirm(finalizeModal);
     await expect(finalizeModal).not.toBeVisible({ timeout: 45000 });

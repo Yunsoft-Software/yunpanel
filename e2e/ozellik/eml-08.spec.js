@@ -67,7 +67,7 @@ test.describe('EML-08 SMTP/IMAP/POP3 ve TLS port politikası; kurulum bileşenin
     await expect(diagSection.locator('dd:has-text("PLAIN")')).toBeVisible();
 
     // Protokol tablosu ve dinleme durumlarını doğrula
-    const protoTable = diagSection.locator('table[aria-label="Mail protokolleri"]');
+    const protoTable = diagSection.locator('table[aria-label="E-posta protokolleri"]');
     await expect(protoTable).toBeVisible({ timeout: 10000 });
 
     const expectedProtocols = [
