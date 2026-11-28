@@ -192,9 +192,10 @@ test.describe('TLS-06 Geçerlilik, gerçek sunulan sertifika, durum ve uyarılar
     const webrichCard = page.locator('article.ws-website-task-card').filter({ has: page.locator('h3 a', { hasText: /^webrich\.news$/ }) }).first();
     await expect(webrichCard).toBeVisible({ timeout: 10000 });
 
-    // Kalan gün rozeti görünür olmalı (örn: "88 gün" veya "\d+ gün")
-    const badge = webrichCard.locator('.ws-badge').filter({ hasText: /gün/ });
+    // Kalan gün rozeti "SSL · 88 gün" biçiminde görünür ve bitiş tarihini title ile söyler
+    const badge = webrichCard.locator('.ws-website-task-ssl .ws-badge').filter({ hasText: /^SSL · \d+ gün/ });
     await expect(badge).toBeVisible();
+    await expect(webrichCard.locator('.ws-website-task-ssl')).toHaveAttribute('title', /^Sertifika bitiş tarihi: /);
 
     // 2. webrich.news domain ID'sini API'den al ve SSL sekmesine git
     const domainsRes = await page.request.get('/api/panel/domains');

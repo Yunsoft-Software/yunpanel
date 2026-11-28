@@ -184,11 +184,11 @@ test.describe.serial('WEB-06 Domain askıya alma, kapatma, etkinleştirme ve gü
     const resumeBtn = accessSection.locator('button', { hasText: 'Yayını Etkinleştir' });
     await expect(resumeBtn).toBeVisible({ timeout: 15000 });
 
-    // Web siteleri listesinde site kartında "Yayını Etkinleştir" butonu çıktığını doğrula
+    // Web siteleri listesinde site kartında "Yayını etkinleştir" bağlantısı çıktığını doğrula
     await page.goto(`/websites?q=${encodeURIComponent(primaryDomain)}`);
     const siteCard = page.locator('.ws-website-task-card').filter({ hasText: primaryDomain });
     await expect(siteCard).toBeVisible({ timeout: 15000 });
-    await expect(siteCard.locator('text=Yayını Etkinleştir')).toBeVisible();
+    await expect(siteCard.getByRole('link', { name: `${primaryDomain} yayınını etkinleştir` })).toHaveText('Yayını etkinleştir');
 
     // 4. Fiziksel Sonuç 2: Askıya alma sonucu Nginx vhost deaktive edildi
     const suspendedResponse = await vhostGet(primaryDomain);

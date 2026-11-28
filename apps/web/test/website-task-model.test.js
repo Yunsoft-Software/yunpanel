@@ -11,6 +11,7 @@ const href = (result, key) => [...result.tools, ...result.secondaryTools].find((
 test('six daily tools are visible and use Domain IDs, not Website or hostnames', () => {
   const result = resolve();
   assert.deepEqual(result.tools.map((tool) => tool.key), ['files', 'databases', 'ssl', 'dns', 'mail', 'logs']);
+  assert.deepEqual(result.tools.map((tool) => tool.label), ['Dosya yöneticisi', 'Veritabanları', 'SSL/TLS sertifikaları', 'DNS', 'E-posta', 'Günlükler']);
   for (const tool of [...result.tools, ...result.secondaryTools]) {
     assert.equal(tool.href, `/websites/domain-a/${tool.key}`); assert.equal(tool.reason, null);
   }
@@ -127,7 +128,7 @@ test('frozen inputs and returned-card changes do not mutate other cards', () => 
   const frozen = ready(Object.freeze([Object.freeze({ ...domain })]));
   const get = createWebsiteTaskResolver({ domains: frozen, websites: ready([website]), applications: ready([application]), canManage: true });
   get(domain.id).tools[0].label = 'changed';
-  assert.equal(get(domain.id).tools[0].label, 'Dosya Yöneticisi');
+  assert.equal(get(domain.id).tools[0].label, 'Dosya yöneticisi');
 });
 test('changing filters resets page but preserves unrelated URL state', () => {
   const params = new URLSearchParams('q=old&page=3&type=proxy&returnTo=local');

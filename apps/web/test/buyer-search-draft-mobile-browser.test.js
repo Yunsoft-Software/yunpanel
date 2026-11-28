@@ -179,12 +179,16 @@ test('Real Playwright Chromium E2E (Zero Mocks): Global Search site tasks, Draft
     const marketLinks = page.locator('a[href="/docker"]').filter({ hasText: 'Uygulama Marketi' });
     assert.equal(await marketLinks.count(), 1, 'Owner chrome must expose exactly ONE Uygulama Marketi entry (sidebar only)');
 
-    // --- ITEM 8 (Draft site on Websites list: no Siteyi aç, Kuruluma devam et shown, Dosya Yöneticisi disabled with Turkish reason) ---
+    // --- ITEM 8 (Draft site on Websites list: no Siteyi aç, Kuruluma devam et shown, Dosya yöneticisi disabled with Turkish reason) ---
     const draftCard = page.locator('article.ws-website-task-card').filter({ hasText: 'draft-site.example.test' });
     assert.equal(await draftCard.getByRole('link', { name: /Siteyi aç/ }).count(), 0, 'Draft site card must not show Siteyi aç');
     await draftCard.getByRole('link', { name: /Kuruluma devam et/ }).waitFor({ timeout: 5_000 });
-    const draftFilesButton = draftCard.getByRole('button', { name: /Dosya Yöneticisi/ });
-    assert.equal(await draftFilesButton.isDisabled(), true, 'Draft site Dosya Yöneticisi quick button must be disabled');
+    // T981: daily shortcuts live in the row's tools drawer, opened from the header toggle.
+    assert.equal(await draftCard.getByRole('button', { name: /Dosya yöneticisi/ }).isVisible(), false, 'Collapsed draft row must not show the file manager shortcut');
+    await draftCard.getByRole('button', { name: /Tüm araçları göster/ }).click();
+    const draftFilesButton = draftCard.getByRole('button', { name: /Dosya yöneticisi/ });
+    await draftFilesButton.waitFor({ timeout: 5_000 });
+    assert.equal(await draftFilesButton.isDisabled(), true, 'Draft site Dosya yöneticisi quick button must be disabled');
     assert.ok((await draftCard.innerText()).includes('İlk yayın tamamlandıktan sonra açılır'));
 
     // --- ITEM 7 (Global Search connected to daily site tasks: yedek, dosya, ssl, posta, terminal) ---

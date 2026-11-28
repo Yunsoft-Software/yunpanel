@@ -5,9 +5,9 @@ const ready = (resource) => resource?.status === 'ready' && Array.isArray(resour
 const sameServer = (left, right) => hasId(left?.serverId) && left.serverId === right?.serverId;
 const runtimeLabels = { node: 'Node.js', php: 'PHP-FPM', python: 'Python', docker: 'Docker', static: 'Statik site' };
 const primaryTools = [
-  ['files', 'Dosya Yöneticisi', 'folder'], ['databases', 'Veritabanları', 'database'],
-  ['ssl', 'SSL/TLS Sertifikaları', 'shield'], ['dns', 'DNS', 'globe'],
-  ['mail', 'Posta', 'mail'], ['logs', 'Günlükler', 'file'],
+  ['files', 'Dosya yöneticisi', 'folder'], ['databases', 'Veritabanları', 'database'],
+  ['ssl', 'SSL/TLS sertifikaları', 'shield'], ['dns', 'DNS', 'globe'],
+  ['mail', 'E-posta', 'mail'], ['logs', 'Günlükler', 'file'],
 ];
 
 // Duplicate identities are ambiguous, not "first record wins". Index once per

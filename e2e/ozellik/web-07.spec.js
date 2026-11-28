@@ -269,17 +269,16 @@ test.describe.serial('WEB-07 Domain kartı/liste, arama, filtre ve doğru araç 
     await expect(matchedCard).toBeVisible({ timeout: 15000 });
     await expect(matchedCard.locator('h3 a')).toContainText('webrich.news');
 
-    // Kart hızlı araçlarını doğrula (Dosya Yöneticisi, Veritabanları, vb.)
-    await expect(matchedCard.locator('a', { hasText: 'Dosya Yöneticisi' })).toBeVisible({ timeout: 5000 });
-
-    // Araç çekmecesini aç/kapat kontrolü
+    // Kapalı satırda kısayollar gizli; başlıktaki araç düğmesi çekmeceyi açar (Dosya yöneticisi, Veritabanları, vb.)
     const toggleBtn = matchedCard.locator('button.ws-website-task-toggle');
-    if (await toggleBtn.isVisible()) {
-      await toggleBtn.click();
-      await expect(matchedCard.locator('.yp-plesk-drawer')).toBeVisible({ timeout: 5000 });
-      await toggleBtn.click();
-      await expect(matchedCard.locator('.yp-plesk-drawer')).toBeHidden({ timeout: 5000 });
-    }
+    await expect(toggleBtn).toBeVisible({ timeout: 5000 });
+    await expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    await expect(matchedCard.locator('a', { hasText: 'Dosya yöneticisi' })).toBeHidden();
+    await toggleBtn.click();
+    await expect(matchedCard.locator('.yp-plesk-drawer')).toBeVisible({ timeout: 5000 });
+    await expect(matchedCard.locator('a', { hasText: 'Dosya yöneticisi' })).toBeVisible({ timeout: 5000 });
+    await toggleBtn.click();
+    await expect(matchedCard.locator('.yp-plesk-drawer')).toBeHidden({ timeout: 5000 });
 
     // Arama kutusunu temizle
     await searchInput.fill('');
@@ -409,8 +408,9 @@ test.describe.serial('WEB-07 Domain kartı/liste, arama, filtre ve doğru araç 
     // Statik site tür etiketini doğrula
     await expect(staticCard.locator('.ws-website-task-title p')).toContainText('Statik site');
 
-    // Hızlı araçlarda temel web/dosya araçlarının olduğunu doğrula
-    await expect(staticCard.locator('.ws-website-task-quick-primary a', { hasText: 'Dosya Yöneticisi' })).toBeVisible({ timeout: 5000 });
+    // Araç çekmecesini aç; hızlı araçlarda temel web/dosya araçlarının olduğunu doğrula
+    await staticCard.locator('button.ws-website-task-toggle').click();
+    await expect(staticCard.locator('.ws-website-task-quick-primary a', { hasText: 'Dosya yöneticisi' })).toBeVisible({ timeout: 5000 });
 
     // Statik sitenin birincil hızlı araçlarında Node.js veya WordPress araç bağlantısı olmamalıdır
     await expect(staticCard.locator('.ws-website-task-quick-primary a[href$="/node"]')).toHaveCount(0);

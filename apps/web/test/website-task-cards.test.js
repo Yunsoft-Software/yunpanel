@@ -76,10 +76,14 @@ test('source: create entry is Owner-only in heading and empty state; no mutation
   assert.match(card, /tasks.manageAliasesHref && <LinkButton to=\{tasks.manageAliasesHref\}/);
   assert.doesNotMatch(card, /panelRequest|fetch\(|localStorage|sessionStorage/);
 });
-test('source: every daily tool is outside disclosures and has an accessible destination', async () => {
+test('source: daily tools sit in the header-controlled tools drawer, outside <details>, with accessible destinations', async () => {
   const card = await source('WebsiteTaskCard.jsx');
+  const toggle = card.indexOf('className="ws-website-task-toggle');
+  const drawer = card.indexOf('className="yp-plesk-drawer" hidden={!toolsOpen}');
+  const quick = card.indexOf('className="ws-website-task-quick"');
   const start = card.indexOf('className="ws-website-task-grid"');
-  assert.ok(start > 0 && start < card.indexOf('<details'));
+  assert.ok(toggle > 0 && toggle < card.indexOf('</header>'), 'tools toggle is in the row header');
+  assert.ok(drawer > toggle && quick > drawer && start > quick && start < card.indexOf('<details'));
   assert.match(card, /tasks.tools.filter\(.*\).map\(\(tool\) => <TaskLink/);
   assert.match(card, /to=\{tool.href\}/);
   assert.match(card, /<Button disabled icon=\{tool.icon\}/);
