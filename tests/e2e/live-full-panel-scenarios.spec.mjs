@@ -403,11 +403,11 @@ test('SCN-E2E-06: /websites/:id Overview & /websites/:id/hosting Interactive Ngi
 
   // Open /websites/:id/hosting (Barındırma ayarları)
   await nginxCardLink.click();
-  await page.locator('button:has-text("CORS Başlıkları Ekle")').waitFor({ state: 'visible', timeout: 15000 });
+  await page.locator('button:has-text("CORS başlıkları ekle")').waitFor({ state: 'visible', timeout: 15000 });
 
-  // Click CORS Başlıkları Ekle and Güvenlik Başlıkları (HSTS/XSS) Ekle
-  await page.locator('button:has-text("CORS Başlıkları Ekle")').click();
-  await page.locator('button:has-text("Güvenlik Başlıkları (HSTS/XSS) Ekle")').click();
+  // Click CORS başlıkları ekle and Güvenlik başlıkları (HSTS/XSS) ekle
+  await page.locator('button:has-text("CORS başlıkları ekle")').click();
+  await page.locator('button:has-text("Güvenlik başlıkları (HSTS/XSS) ekle")').click();
 
   const headerInputs = await page.locator('fieldset legend:has-text("Özel yanıt başlıkları") ~ div input').evaluateAll((els) =>
     els.map((el) => el.value),
