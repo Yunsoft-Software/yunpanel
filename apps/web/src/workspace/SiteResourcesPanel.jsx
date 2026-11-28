@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { applyDatabaseCredential, createPhpMyAdminHandoff, createWebsiteDatabaseBackup, deleteWebsiteDatabase, finalizeDatabaseCredentialDelete, finalizeWebsiteDatabaseDelete, getWebsiteConsumption, getWebsiteDatabaseDeletePreview, getWebsiteDatabaseResources, panelRequest, previewDatabaseCredentialApply, previewDatabaseCredentialDelete, previewWebsiteDatabaseRestore, queueDatabaseCredentialDelete, restoreWebsiteDatabase, rotateDatabaseCredential, waitForJob } from '../api.js';
+import { applyDatabaseCredential, createPhpMyAdminHandoff, createWebsiteDatabaseBackup, deleteWebsiteDatabase, finalizeDatabaseCredentialDelete, finalizeWebsiteDatabaseDelete, getWebsiteConsumption, getWebsiteDatabaseDeletePreview, getWebsiteDatabaseResources, panelRequest, previewDatabaseCredentialApply, previewDatabaseCredentialDelete, previewWebsiteDatabaseRestore, queueDatabaseCredentialDelete, reapplyDatabaseCredential, restoreWebsiteDatabase, rotateDatabaseCredential, waitForJob } from '../api.js';
 import { databaseBackupChoices, databaseRestorePreviewView, websiteDatabaseDeletePreviewView, formatDatabaseBytes, websiteDatabaseResourcesView } from './database-model.js';
 import { Badge, Button, ConfirmDialog, EmptyState, ErrorNotice, Icon, KeyValues, LinkButton, Modal, ModalCloseButton, Section } from './PanelKit.jsx';
 import { useWorkspace } from './WorkspaceContext.jsx';
@@ -391,7 +391,7 @@ function DatabaseWorkspace({ domain, website, application, server, activeTab }) 
   async function openPhpMyAdmin(credential, task = 'structure') {
     if (!server || !website || !credential || operationPending.current || !canManage) return;
     operationPending.current = true; setBusy(true); setError(null); setNotice(null); setPhpMyAdminOpeningCredentialId(credential.id);
-    try { await openWebsitePhpMyAdmin({ serverId: server.id, websiteId: website.id, credentialId: credential.id, task, issueHandoff: createPhpMyAdminHandoff }); }
+    try { await openWebsitePhpMyAdmin({ serverId: server.id, websiteId: website.id, credentialId: credential.id, task, issueHandoff: createPhpMyAdminHandoff, repairCredential: reapplyDatabaseCredential }); }
     catch (failure) { if (failure.name !== 'AbortError') setError(failure.message); }
     finally { operationPending.current = false; setPhpMyAdminOpeningCredentialId(null); setBusy(false); }
   }

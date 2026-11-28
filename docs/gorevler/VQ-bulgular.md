@@ -2286,3 +2286,13 @@
     apps/web/index.html içindeki satır içi tema betiği, panelin kendi CSP'si (default-src 'self', script için unsafe-inline yok) yüzünden tarayıcıda çalışmıyor (konsolda CSP hatası). Açık tema veya sıkı yoğunluk seçen kullanıcı her sayfa açılışında önce koyu temayı görüyor, tercih React yüklenince uygulanıyor. Beklenen: aynı betik ayrı bir dosyadan (public/theme-boot.js) senkron yüklenir, CSP gevşetilmez.
 
 - **Kabul:** Hata tekrar üretilmiyor; `orkestra/orchestrator.py verify --quick` geçiyor.
+
+### T976 · phpMyAdmin aç, yetkisi doğrulanmamış kimlik bilgisinde İngilizce hatada kalıyor
+- **Bağımlı:** —
+- **Dosyalar:** `apps/web/src/workspace/phpmyadmin-client.js apps/web/src/api.js apps/web/src/workspace/SiteResourcesPanel.jsx apps/web/src/workspace/DatabasesPage.jsx apps/web/test/phpmyadmin-client.test.js`
+- **Kaynak:** QA · 2026-11-28 23:02
+- **İş:** Önce tekrar üret ve otomatik teste çevir, sonra düzelt. Kayıt:
+
+    Sitenin veritabanı kullanıcısının son uygulama işi bulunamazsa (ör. eski kurulum, iş kaydı temizlenmiş) /phpmyadmin-handoffs 409 phpmyadmin_handoff_credential_not_applied döner. Arayüz sunucunun İngilizce mesajını ('The Website database credential is not in a verified applied state') gösterir, kullanıcıya çözüm yolu vermez. .28'de yp-wp.webrich.news'te tekrar üretildi; yp-staging'de aynı yetkiler yeniden uygulanınca phpMyAdmin açıldı. Beklenen: düğme aynı yetkileri bir kez yeniden uygulayıp phpMyAdmin'i açar; olmazsa Türkçe ve çözüm söyleyen mesaj gösterir.
+
+- **Kabul:** Hata tekrar üretilmiyor; `orkestra/orchestrator.py verify --quick` geçiyor.

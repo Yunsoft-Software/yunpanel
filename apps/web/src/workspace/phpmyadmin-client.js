@@ -100,6 +100,7 @@ export async function openWebsitePhpMyAdmin({
   credentialId,
   task = 'structure',
   issueHandoff,
+  repairCredential = null,
   fetchImpl = globalThis.fetch,
   locationImpl = globalThis.location,
   targetWindow = undefined,
@@ -135,7 +136,21 @@ export async function openWebsitePhpMyAdmin({
 
   let rawHandoff;
   try {
-    rawHandoff = await issueHandoff(expected.serverId, expected.websiteId, expected.credentialId);
+    try {
+      rawHandoff = await issueHandoff(expected.serverId, expected.websiteId, expected.credentialId);
+    } catch (first) {
+      // T976: an access whose last apply evidence is gone is re-applied once with its unchanged
+      // privileges, then the handoff is requested again. Any other failure is reported as before.
+      if (first?.code !== 'phpmyadmin_handoff_credential_not_applied' || typeof repairCredential !== 'function') throw first;
+      try { await repairCredential(expected.serverId, expected.credentialId); }
+      catch {
+        throw new PhpMyAdminBrowserHandoffError(
+          'phpmyadmin_credential_repair_failed',
+          'Veritabanı kullanıcısının yetkileri sunucuda yeniden uygulanamadı. İşlem kaydını inceleyip yeniden deneyin.',
+        );
+      }
+      rawHandoff = await issueHandoff(expected.serverId, expected.websiteId, expected.credentialId);
+    }
   } catch (err) {
     if (err instanceof PhpMyAdminBrowserHandoffError) throw err;
     const code = err?.code;
@@ -170,11 +185,16 @@ export async function openWebsitePhpMyAdmin({
         'Tarayıcınız açılır pencereyi engelledi. Lütfen açılır pencerelere izin verip yeniden deneyin.',
       );
     }
-    if (code === 'phpmyadmin_handoff_binding_drift' || code === 'phpmyadmin_handoff_credential_not_applied'
-      || code === 'phpmyadmin_handoff_credential_not_found') {
+    if (code === 'phpmyadmin_handoff_credential_not_applied') {
       throw new PhpMyAdminBrowserHandoffError(
         code,
-        message || 'Veritabanı erişim durumu doğrulanamadı. Yeniden deneyin.',
+        'Veritabanı kullanıcısının yetkileri sunucuda doğrulanamadı. Erişimi yönet bölümünden yetkileri yeniden uygulayın.',
+      );
+    }
+    if (code === 'phpmyadmin_handoff_binding_drift' || code === 'phpmyadmin_handoff_credential_not_found') {
+      throw new PhpMyAdminBrowserHandoffError(
+        code,
+        'Veritabanı erişim kaydı siteyle eşleşmiyor. Sayfayı yenileyip yeniden deneyin.',
       );
     }
     if (status === 503 || code === 'phpmyadmin_handoff_unavailable' || code === 'phpmyadmin_handoff_apply_state_unavailable') {

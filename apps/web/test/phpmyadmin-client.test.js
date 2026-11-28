@@ -338,3 +338,47 @@ test('phpMyAdmin browser handoff yields visible error for backend rejections', a
     assert.deepEqual(locationImpl.assigned, []);
   }
 });
+
+function notApplied() {
+  return Object.assign(new Error('The Website database credential is not in a verified applied state'), {
+    code: 'phpmyadmin_handoff_credential_not_applied', status: 409,
+  });
+}
+const signedOn = async () => ({ ok: true, status: 200, url: 'https://panel.example.test/tools/phpmyadmin/' });
+
+test('T976: an unapplied access is re-applied once and phpMyAdmin then opens', async () => {
+  const locationImpl = browserLocation();
+  const calls = [];
+  let attempt = 0;
+  await openWebsitePhpMyAdmin({
+    serverId, websiteId, credentialId, locationImpl, now: () => 10_000, fetchImpl: signedOn,
+    issueHandoff: async () => { attempt += 1; calls.push(`issue${attempt}`); if (attempt === 1) throw notApplied(); return handoff(); },
+    repairCredential: async (...args) => { calls.push(['repair', ...args]); },
+  });
+  assert.deepEqual(calls, ['issue1', ['repair', serverId, credentialId], 'issue2']);
+  assert.equal(new URL(locationImpl.assigned[0], locationImpl.origin).searchParams.get('db'), 'site_main');
+});
+
+test('T976: without repair, or when it still fails, the user sees a Turkish message with the next step', async () => {
+  const expectTurkish = (error) => error instanceof PhpMyAdminBrowserHandoffError
+    && error.code === 'phpmyadmin_handoff_credential_not_applied' && /yetkileri yeniden uygulayın/.test(error.message)
+    && !/verified applied state/.test(error.message);
+  await assert.rejects(openWebsitePhpMyAdmin({ serverId, websiteId, credentialId, locationImpl: browserLocation(), now: () => 10_000,
+    fetchImpl: signedOn, issueHandoff: async () => { throw notApplied(); } }), expectTurkish);
+  let repairs = 0;
+  await assert.rejects(openWebsitePhpMyAdmin({ serverId, websiteId, credentialId, locationImpl: browserLocation(), now: () => 10_000,
+    fetchImpl: signedOn, issueHandoff: async () => { throw notApplied(); }, repairCredential: async () => { repairs += 1; } }), expectTurkish);
+  assert.equal(repairs, 1, 'repair runs at most once');
+  await assert.rejects(openWebsitePhpMyAdmin({ serverId, websiteId, credentialId, locationImpl: browserLocation(), now: () => 10_000,
+    fetchImpl: signedOn, issueHandoff: async () => { throw notApplied(); }, repairCredential: async () => { throw new Error('job failed'); } }),
+  (error) => error.code === 'phpmyadmin_credential_repair_failed' && /yeniden uygulanamadı/.test(error.message));
+});
+
+test('T976: other handoff failures never trigger a repair', async () => {
+  let repairs = 0;
+  await assert.rejects(openWebsitePhpMyAdmin({ serverId, websiteId, credentialId, locationImpl: browserLocation(), now: () => 10_000,
+    fetchImpl: signedOn, repairCredential: async () => { repairs += 1; },
+    issueHandoff: async () => { throw Object.assign(new Error('x'), { code: 'phpmyadmin_handoff_binding_drift', status: 409 }); } }),
+  (error) => error.code === 'phpmyadmin_handoff_binding_drift' && /eşleşmiyor/.test(error.message));
+  assert.equal(repairs, 0);
+});

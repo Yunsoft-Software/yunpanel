@@ -112,6 +112,14 @@ export function previewDatabaseCredentialApply(serverId, credentialId) {
   return panelRequest(`${databaseCredentialPath(serverId, credentialId)}/apply-preview`);
 }
 
+// T976: re-applies a credential's unchanged desired state (same privileges and password) and waits for the job.
+export async function reapplyDatabaseCredential(serverId, credentialId) {
+  const preview = await previewDatabaseCredentialApply(serverId, credentialId);
+  const queued = await applyDatabaseCredential(serverId, credentialId, preview);
+  if (!queued?.job?.id) throw new Error('Database credential apply was not queued');
+  return waitForJob(queued.job.id);
+}
+
 export function applyDatabaseCredential(serverId, credentialId, preview) {
   const path = databaseCredentialPath(serverId, credentialId);
   if (!preview || typeof preview !== 'object') throw new Error('credential apply preview is required');

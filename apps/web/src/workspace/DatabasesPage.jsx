@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { createPhpMyAdminHandoff, deleteDatabase, getDatabases, hardenDatabaseSecurityBaseline, waitForJob } from '../api.js';
+import { createPhpMyAdminHandoff, deleteDatabase, getDatabases, hardenDatabaseSecurityBaseline, reapplyDatabaseCredential, waitForJob } from '../api.js';
 import { Badge, Button, CollectionNotice, ConfirmDialog, EmptyState, ErrorNotice, Field, Icon, KeyValues, LinkButton, PageHeading, Section, Select } from './PanelKit.jsx';
 import { useWorkspace } from './WorkspaceContext.jsx';
 import DatabaseSetupDialog, { DatabaseConnectionDialog } from './DatabaseSetupDialog.jsx';
@@ -173,6 +173,7 @@ export default function DatabasesPage() {
       await openWebsitePhpMyAdmin({
         serverId: server.id, websiteId: ownership.websiteId,
         credentialId: ownership.credential.id, issueHandoff: createPhpMyAdminHandoff,
+        repairCredential: reapplyDatabaseCredential,
         task,
         targetWindow,
       });
