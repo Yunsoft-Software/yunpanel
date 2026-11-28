@@ -22,6 +22,11 @@
 .ws-website-task-details dt { color: var(--ws-muted); }
 .ws-website-task-details dd { margin: 0; overflow-wrap: anywhere; }
 .ws-website-task-warning { display: flex; gap: 0.5rem; align-items: center; }
+/* Collapsed rows show only status, open-site, Yönet and the toggles; tools live in the drawer. */
+html .workspace-shell .ws-website-task-card:not(.ws-website-task-card-open) > .ws-website-task-header { margin-bottom: 0 !important; padding-bottom: 0 !important; border-bottom: 0 !important; }
+.ws-website-task-card:not(.ws-website-task-card-open) > .ws-website-task-warning { margin: 0.6rem 0 0; }
+.ws-website-task-status .ws-website-task-ssl { display: inline-flex; align-self: flex-start; }
+.yp-plesk-drawer > .ws-website-task-quick { padding-top: 0.25rem; }
 .ws-site-table-compact .ws-website-task-list { gap: 0.6rem; }
 .ws-site-table-compact .ws-website-task-card { padding: 0.75rem; }
 .ws-site-table-compact .ws-website-task-header { margin-bottom: 0.6rem; }

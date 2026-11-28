@@ -11,6 +11,8 @@ const href = (result, key) => [...result.tools, ...result.secondaryTools].find((
 test('six daily tools are visible and use Domain IDs, not Website or hostnames', () => {
   const result = resolve();
   assert.deepEqual(result.tools.map((tool) => tool.key), ['files', 'databases', 'ssl', 'dns', 'mail', 'logs']);
+  assert.deepEqual(result.tools.map((tool) => tool.label), ['Dosya yöneticisi', 'Veritabanları', 'SSL/TLS sertifikaları', 'DNS', 'E-posta', 'Günlükler']);
+  assert.deepEqual(result.secondaryTools.map((tool) => tool.label), ['Barındırma ve DNS', 'Yedekleme', 'İstatistikler', 'Zamanlanmış görevler', 'Erişim hesapları', 'Node.js', 'Git / yayınlama']);
   for (const tool of [...result.tools, ...result.secondaryTools]) {
     assert.equal(tool.href, `/websites/domain-a/${tool.key}`); assert.equal(tool.reason, null);
   }
@@ -127,7 +129,7 @@ test('frozen inputs and returned-card changes do not mutate other cards', () => 
   const frozen = ready(Object.freeze([Object.freeze({ ...domain })]));
   const get = createWebsiteTaskResolver({ domains: frozen, websites: ready([website]), applications: ready([application]), canManage: true });
   get(domain.id).tools[0].label = 'changed';
-  assert.equal(get(domain.id).tools[0].label, 'Dosya Yöneticisi');
+  assert.equal(get(domain.id).tools[0].label, 'Dosya yöneticisi');
 });
 test('changing filters resets page but preserves unrelated URL state', () => {
   const params = new URLSearchParams('q=old&page=3&type=proxy&returnTo=local');
@@ -147,7 +149,7 @@ test('php runtime assigns PHP tool label and python assigns Python', () => {
     websites: ready([{ ...website, runtimeType: 'php' }]),
     applications: ready([{ ...application, type: 'php' }]),
   });
-  assert.equal(phpResult.secondaryTools.find((t) => t.key === 'php')?.label, 'PHP Ayarları');
+  assert.equal(phpResult.secondaryTools.find((t) => t.key === 'php')?.label, 'PHP ayarları');
   assert.equal(phpResult.tools.find((t) => t.key === 'wordpress')?.label, 'WordPress');
 
   const pythonResult = resolve({

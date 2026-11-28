@@ -5,9 +5,9 @@ const ready = (resource) => resource?.status === 'ready' && Array.isArray(resour
 const sameServer = (left, right) => hasId(left?.serverId) && left.serverId === right?.serverId;
 const runtimeLabels = { node: 'Node.js', php: 'PHP-FPM', python: 'Python', docker: 'Docker', static: 'Statik site' };
 const primaryTools = [
-  ['files', 'Dosya Yöneticisi', 'folder'], ['databases', 'Veritabanları', 'database'],
-  ['ssl', 'SSL/TLS Sertifikaları', 'shield'], ['dns', 'DNS', 'globe'],
-  ['mail', 'Posta', 'mail'], ['logs', 'Günlükler', 'file'],
+  ['files', 'Dosya yöneticisi', 'folder'], ['databases', 'Veritabanları', 'database'],
+  ['ssl', 'SSL/TLS sertifikaları', 'shield'], ['dns', 'DNS', 'globe'],
+  ['mail', 'E-posta', 'mail'], ['logs', 'Günlükler', 'file'],
 ];
 
 // Duplicate identities are ambiguous, not "first record wins". Index once per
@@ -75,8 +75,8 @@ export function createWebsiteTaskResolver({ domains, websites, applications, can
       tool(['hosting', 'Barındırma ve DNS', 'settings']),
       tool(['backup', 'Yedekleme', 'archive'], bindingProblem),
       tool(['analytics', 'İstatistikler', 'dashboard'], bindingProblem),
-      tool(['cron', 'Zamanlanmış Görevler', 'clock'], bindingProblem),
-      tool(['access', 'Erişim Hesapları', 'shield'], bindingProblem),
+      tool(['cron', 'Zamanlanmış görevler', 'clock'], bindingProblem),
+      tool(['access', 'Erişim hesapları', 'shield'], bindingProblem),
     ];
     if (application || !website || hasId(website.applicationId)) {
       const runtimeName = application?.type === 'node'
@@ -87,10 +87,10 @@ export function createWebsiteTaskResolver({ domains, websites, applications, can
             ? 'Python'
             : 'Uygulama';
       if (application?.type === 'php' || website?.runtimeType === 'php') {
-        secondaryTools.push(tool(['php', 'PHP Ayarları', 'code'], applicationProblem));
+        secondaryTools.push(tool(['php', 'PHP ayarları', 'code'], applicationProblem));
         tools.push(tool(['wordpress', 'WordPress', 'code'], applicationProblem));
       } else secondaryTools.push(tool(['node', runtimeName, 'code'], applicationProblem));
-      if (application?.repositoryUrl) secondaryTools.push(tool(['deploy', 'Git / Yayınlama', 'git'], applicationProblem));
+      if (application?.repositoryUrl) secondaryTools.push(tool(['deploy', 'Git / yayınlama', 'git'], applicationProblem));
     }
     return {
       domainReady: !domainProblem,

@@ -2186,7 +2186,7 @@ test('SCN-V3-02a: domainTreeRows with flattenSubdomains=true flattens multi-leve
   assert.equal(paged.rows.length, 6);
 });
 
-test('SCN-V3-02b: WebsiteTaskCard renders clean 1-level subdomain cards without FileRootBadge or ASCII tree connectors and exposes 1-click Yayını Etkinleştir link when suspended', () => {
+test('SCN-V3-02b: WebsiteTaskCard renders clean 1-level subdomain cards without FileRootBadge or ASCII tree connectors and exposes 1-click Yayını etkinleştir link when suspended', () => {
   const domains = [
     { id: 'd-root', serverId: SERVER_ID, websiteId: 'ws-root', primaryDomain: 'webrich.news', parentDomainId: null, aliases: ['www.webrich.news'], state: 'active', targetType: 'static' },
     { id: 'd-sub', serverId: SERVER_ID, websiteId: 'ws-sub', primaryDomain: 'git-route.yp-node.webrich.news', parentDomainId: 'd-root', aliases: [], state: 'active', targetType: 'proxy' },
@@ -2236,9 +2236,10 @@ test('SCN-V3-02b: WebsiteTaskCard renders clean 1-level subdomain cards without 
   assert.doesNotMatch(html, />Tüm araçlar</);
   // Subdomain card has yp-subdomain-task-card class
   assert.match(html, /yp-subdomain-task-card/);
-  // Suspended domain card has prominent Yayını Etkinleştir link to quickResume=1
+  // Suspended domain card has prominent sentence-case Yayını etkinleştir link to quickResume=1
   assert.match(html, /href="\/websites\/d-susp\/settings\?quickResume=1"/);
-  assert.match(html, /Yayını Etkinleştir/);
+  assert.match(html, />Yayını etkinleştir</);
+  assert.doesNotMatch(html, /Yayını Etkinleştir/);
 });
 
 // ============================================================================

@@ -215,11 +215,11 @@ test.describe.serial('WEB-08 Önizleme, geçici domain ve site açma bağlantıl
       const resumeBtn = accessSection.locator('button', { hasText: 'Yayını Etkinleştir' });
       await expect(resumeBtn).toBeVisible({ timeout: 30000 });
 
-      // Web siteleri listesinde site kartında "Yayını Etkinleştir" butonu çıktığını doğrula
+      // Web siteleri listesinde site kartında "Yayını etkinleştir" bağlantısı çıktığını doğrula
       await gotoAuthenticated(page, `/websites?q=${encodeURIComponent(primaryDomain)}`);
       const siteCard = page.locator('.ws-website-task-card').filter({ hasText: primaryDomain });
       await expect(siteCard).toBeVisible({ timeout: 15000 });
-      await expect(siteCard.locator('a, button').filter({ hasText: 'Yayını Etkinleştir' })).toBeVisible({ timeout: 10000 });
+      await expect(siteCard.locator('a, button').filter({ hasText: 'Yayını etkinleştir' })).toBeVisible({ timeout: 10000 });
 
       // Fiziksel Sonuç: Askıya alınan sitede vhost deaktive edilir / pasife alınır
       const suspendedResponse = await vhostGet(primaryDomain);
