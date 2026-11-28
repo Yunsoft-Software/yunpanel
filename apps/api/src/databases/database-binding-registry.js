@@ -38,6 +38,15 @@ function databaseName(value) {
   return value;
 }
 
+// T974: a binding persisted before a name became infrastructure (e.g. `phpmyadmin`) must not stop the API
+// from booting. It is loaded as-is, but every list hides it and new binds still reject the name.
+function persistedDatabaseName(value) {
+  if (typeof value !== 'string' || !DATABASE_NAME_PATTERN.test(value)) {
+    throw new DatabaseBindingRegistryError('invalid_database_name', 'Database name is invalid');
+  }
+  return value;
+}
+
 function timestamp(value) {
   if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) {
     throw new DatabaseBindingRegistryError('database_binding_state_invalid', 'Database binding timestamp is invalid', 409);
@@ -63,7 +72,7 @@ function normalizePersisted(value) {
   return {
     id: uuid(value.id, 'databaseBindingId'),
     serverId: uuid(value.serverId, 'serverId'),
-    databaseName: databaseName(value.databaseName),
+    databaseName: persistedDatabaseName(value.databaseName),
     websiteId: uuid(value.websiteId, 'websiteId'),
     applicationId: uuid(value.applicationId, 'applicationId'),
     unixUser: value.unixUser,

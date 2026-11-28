@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { OPERATIONS } from '@yunpanel/protocol';
-import { assertUuid } from '@yunpanel/shared';
+import { assertUuid, isInfrastructureDatabase } from '@yunpanel/shared';
 
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const DIGEST_PATTERN = /^[a-f0-9]{64}$/;
@@ -207,6 +207,14 @@ export function createPhpMyAdminHandoffService({
         'phpmyadmin_handoff_binding_drift',
         'Database credential ownership no longer matches the Website binding',
         409,
+      );
+    }
+
+    if (isInfrastructureDatabase(binding.databaseName)) {
+      throw new PhpMyAdminHandoffError(
+        'phpmyadmin_handoff_infrastructure_database',
+        'Infrastructure databases cannot be opened from a Website',
+        403,
       );
     }
 

@@ -10,7 +10,7 @@ import {
 
 const SESSION_DIGEST = 'd'.repeat(64);
 
-function fixture({ liveSessions = null, now = () => 10_000 } = {}) {
+function fixture({ liveSessions = null, now = () => 10_000, fixtureDatabaseName = 'site_main' } = {}) {
   const serverId = randomUUID();
   const websiteId = randomUUID();
   const applicationId = randomUUID();
@@ -29,7 +29,7 @@ function fixture({ liveSessions = null, now = () => 10_000 } = {}) {
     serverId,
     websiteId,
     applicationId,
-    databaseName: 'site_main',
+    databaseName: fixtureDatabaseName,
     unixUser: 'yunapp-0123456789ab',
     revision: state.bindingRevision,
   });
@@ -39,7 +39,7 @@ function fixture({ liveSessions = null, now = () => 10_000 } = {}) {
     serverId,
     websiteId,
     applicationId,
-    databaseName: 'site_main',
+    databaseName: fixtureDatabaseName,
     siteUnixUser: 'yunapp-0123456789ab',
     username,
     host: 'localhost',
@@ -52,7 +52,7 @@ function fixture({ liveSessions = null, now = () => 10_000 } = {}) {
     serverId,
     operation: OPERATIONS.DATABASE_CREDENTIAL_APPLY,
     resourceType: 'database',
-    resourceId: 'site_main',
+    resourceId: fixtureDatabaseName,
     status: 'succeeded',
     createdAt: '2026-09-18T00:00:01.000Z',
     startedAt: '2026-09-18T00:00:02.000Z',
@@ -63,7 +63,7 @@ function fixture({ liveSessions = null, now = () => 10_000 } = {}) {
       databaseBindingId: bindingId,
       credentialRevision: state.credentialRevision,
       bindingRevision: state.bindingRevision,
-      databaseName: 'site_main',
+      databaseName: fixtureDatabaseName,
       username,
       host: 'localhost',
       desiredStateSha256: state.desiredStateSha256,
@@ -452,4 +452,17 @@ test('logout revokes unused handoffs and expiration fails closed', async () => {
   now = expiring.expiresAt;
   await assert.rejects(expired.service.consume(expiring.capability, { sessionDigest: SESSION_DIGEST }), { code: 'phpmyadmin_handoff_expired' });
   assert.equal(expired.calls.some(([name]) => name === 'materialize'), false);
+});
+
+test('T974: a legacy binding of an infrastructure database never gets a phpMyAdmin handoff', async () => {
+  const current = fixture({ fixtureDatabaseName: 'phpmyadmin' });
+  await assert.rejects(current.service.issue({
+    sessionId: 'owner-session',
+    userId: 'owner-user',
+    sessionDigest: SESSION_DIGEST,
+    serverId: current.ids.serverId,
+    websiteId: current.ids.websiteId,
+    credentialId: current.ids.credentialId,
+  }), (error) => error.code === 'phpmyadmin_handoff_infrastructure_database' && error.status === 403);
+  assert.equal(current.calls.some(([kind]) => kind === 'materialize' || kind === 'preview'), false);
 });

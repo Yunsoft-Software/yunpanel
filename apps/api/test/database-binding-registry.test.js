@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -212,4 +212,29 @@ test('a binding whose site was removed is logged and does not stop the registry 
   assert.equal((await reopened.getBinding(created.id)).id, created.id, 'the record is kept for review');
   assert.equal(errors.length, 1);
   assert.match(errors[0], new RegExp(created.id));
+});
+
+test('T974: a persisted binding of a name that later became infrastructure loads but stays hidden and unbindable anew', async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'yunpanel-db-binding-infra-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const filePath = path.join(directory, 'bindings.json');
+  const registry = createDatabaseBindingRegistry({ filePath, ...dependencies() });
+  await registry.init();
+  const created = await registry.bindDatabase({
+    serverId, databaseName: 'app_db', websiteId, applicationId,
+    confirmation: `bind-database:${serverId}:app_db:${websiteId}`,
+  });
+  // Simulate a store written before `phpmyadmin` joined the infrastructure list.
+  const stored = JSON.parse(await readFile(filePath, 'utf8'));
+  stored.bindings[0].databaseName = 'phpmyadmin';
+  await writeFile(filePath, JSON.stringify(stored));
+
+  const reopened = createDatabaseBindingRegistry({ filePath, ...dependencies() });
+  await reopened.init();
+  assert.equal((await reopened.getBinding(created.id)).databaseName, 'phpmyadmin', 'kept so its credential still loads');
+  assert.deepEqual(await reopened.listBindings({ serverId }), [], 'hidden from every list');
+  await assert.rejects(reopened.bindDatabase({
+    serverId, databaseName: 'phpmyadmin', websiteId, applicationId,
+    confirmation: `bind-database:${serverId}:phpmyadmin:${websiteId}`,
+  }), (error) => error instanceof DatabaseBindingRegistryError && error.code === 'invalid_database_name');
 });
