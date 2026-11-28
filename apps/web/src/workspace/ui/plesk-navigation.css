@@ -1,11 +1,143 @@
-/* Layout only: shared Ember colors, type, radius and focus tokens stay in place. */
-.ws-plesk-site-navigation { display: grid; gap: 0.5rem; min-width: 0; margin-bottom: 1rem; }
-.ws-plesk-site-navigation .ws-tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; overflow: visible; margin: 0; }
-.ws-plesk-site-navigation .ws-tabs a { display: inline-flex; align-items: center; gap: 0.4rem; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-.ws-plesk-site-navigation .ws-tabs a svg { flex-shrink: 0; }
-.ws-site-tool-group { display: flex; align-items: start; gap: 1rem; padding: .65rem .8rem; border-bottom: 1px solid var(--ws-border); }
-.ws-site-tool-group-label { width: 8.5rem; flex: 0 0 8.5rem; padding-top: .45rem; color: var(--ws-muted); font-size: .75rem; font-weight: 600; }
-.ws-plesk-site-navigation .ws-tabs a { font-size: .8rem; padding: .4rem .6rem; border: 0; border-radius: var(--ws-radius); }
+/* Layout only: shared colors, type, radius and focus tokens come from the design system. */
+/* Site navigation: one row of primary task tabs plus a single "Diğer araçlar" menu. */
+html .workspace-shell nav.ws-plesk-site-navigation {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  margin-bottom: 16px;
+  padding: 6px 8px !important;
+  overflow: visible !important;
+}
+.ws-site-nav-tabs {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+html .workspace-shell .ws-site-nav-tab,
+html .workspace-shell .ws-site-nav-subtabs a {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--ws-radius-control, 6px);
+  color: var(--ws-muted);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: var(--ws-transition);
+}
+html .workspace-shell .ws-site-nav-tab svg,
+html .workspace-shell .ws-site-nav-subtabs a svg { flex-shrink: 0; }
+html .workspace-shell .ws-site-nav-tab:hover,
+html .workspace-shell .ws-site-nav-subtabs a:hover { background: var(--ws-surface-hover); color: var(--ws-text); }
+html .workspace-shell .ws-site-nav-tab[aria-current='page'],
+html .workspace-shell .ws-site-nav-subtabs a[aria-current='page'],
+html .workspace-shell .ws-site-nav-more[data-active='true'] .ws-site-nav-more-button {
+  background: var(--ws-brand-soft);
+  border-color: color-mix(in srgb, var(--ws-brand) 35%, var(--ws-border));
+  color: var(--ws-text);
+  font-weight: 600;
+}
+.ws-site-nav-more { position: relative; flex: 0 0 auto; margin-left: auto; }
+html .workspace-shell .ws-site-nav-more-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  max-width: 22rem;
+  padding: 0 10px;
+  border: 1px solid var(--ws-border);
+  border-radius: var(--ws-radius-control, 6px);
+  background: transparent;
+  color: var(--ws-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: var(--ws-transition);
+}
+html .workspace-shell .ws-site-nav-more-button:hover { background: var(--ws-surface-hover); }
+html .workspace-shell .ws-site-nav-more-button:focus-visible,
+html .workspace-shell .ws-site-nav-tab:focus-visible,
+html .workspace-shell .ws-site-nav-menu a:focus-visible,
+html .workspace-shell .ws-site-nav-subtabs a:focus-visible { outline: 2px solid var(--ws-focus); outline-offset: 2px; }
+.ws-site-nav-more-current { overflow: hidden; text-overflow: ellipsis; color: var(--ws-muted); font-weight: 500; }
+.ws-site-nav-more-current::before { content: '·'; margin-right: 6px; }
+.ws-site-nav-caret { display: inline-flex; transition: transform var(--ws-fast, 120ms) ease; }
+.ws-site-nav-more-button[aria-expanded='true'] .ws-site-nav-caret { transform: rotate(180deg); }
+html .workspace-shell .ws-site-nav-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  min-width: 15rem;
+  max-width: min(22rem, calc(100vw - 24px));
+  max-height: min(70vh, 32rem);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--ws-border);
+  border-radius: var(--ws-radius, 8px);
+  background: var(--ws-surface-raised, var(--ws-surface));
+  box-shadow: var(--ws-overlay-shadow, var(--ws-shadow));
+}
+.ws-site-nav-menu-group { display: grid; align-content: start; gap: 1px; }
+.ws-site-nav-menu-group + .ws-site-nav-menu-group { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--ws-border); }
+.ws-site-nav-menu-heading { padding: 6px 8px 2px; color: var(--ws-muted); font-size: 11px; font-weight: 600; }
+html .workspace-shell .ws-site-nav-menu a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 8px;
+  border-radius: var(--ws-radius-control, 6px);
+  color: var(--ws-text);
+  font-size: 13px;
+  text-decoration: none;
+}
+html .workspace-shell .ws-site-nav-menu a svg { flex-shrink: 0; color: var(--ws-muted); }
+html .workspace-shell .ws-site-nav-menu a:hover,
+html .workspace-shell .ws-site-nav-menu a:focus-visible { background: var(--ws-surface-hover); }
+html .workspace-shell .ws-site-nav-menu a[aria-current='page'] { background: var(--ws-brand-soft); font-weight: 600; }
+.ws-site-nav-subtabs { display: flex; flex-wrap: wrap; gap: 4px; margin: -8px 0 16px; }
+@media (min-width: 900px) {
+  html .workspace-shell .ws-site-nav-menu { grid-template-columns: repeat(2, minmax(13rem, 1fr)); column-gap: 8px; max-width: 32rem; }
+  .ws-site-nav-menu-group + .ws-site-nav-menu-group { margin-top: 0; padding-top: 0; border-top: 0; }
+  .ws-site-nav-menu-group:nth-child(n + 3) { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--ws-border); }
+}
+
+/* Narrow screens: tabs stay on one line and scroll sideways; the menu button stays in view. */
+@media (max-width: 768px) {
+  .ws-site-nav-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ws-site-nav-subtabs { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; }
+  .ws-site-nav-more-current { display: none; }
+}
+@media (max-width: 640px) {
+  html .workspace-shell nav.ws-plesk-site-navigation { padding: 6px !important; }
+  html .workspace-shell .ws-site-nav-tab { padding: 0 8px; font-size: 12px; }
+  html .workspace-shell .ws-site-nav-more-button { padding: 0 8px; font-size: 12px; }
+}
+
 .ws-website-task-quick { display: flex; flex-wrap: wrap; gap: .4rem; padding: .6rem 1rem; }
 .ws-website-task-quick .ws-website-task { width: auto; }
 .ws-website-task-quick .ws-button { font-size: .8rem; }
@@ -13,14 +145,6 @@
 .ws-settings-advanced { margin: 1rem 0; padding: .9rem 1rem; border: 1px solid var(--ws-border); border-radius: var(--ws-radius); }
 .ws-settings-advanced > summary { cursor: pointer; font-weight: 600; }
 .ws-settings-advanced[open] > summary { margin-bottom: 1rem; }
-.workspace-shell .ws-site-tool-mobile { display: none; }
-.workspace-shell .ws-site-tool-select { display: none; }
-.ws-site-tool-mobile-primary { display: flex; flex-wrap: wrap; gap: .4rem; min-width: 0; }
-.ws-site-tool-mobile-primary a { display: inline-flex; align-items: center; gap: .35rem; min-height: 36px; padding: .35rem .6rem; border: 1px solid var(--ws-border); border-radius: var(--ws-radius); white-space: normal; overflow-wrap: anywhere; max-width: 100%; font-size: .8rem; }
 @media (max-width: 640px) {
-  .workspace-shell .ws-site-tool-mobile { display: grid; gap: .55rem; width: 100%; min-width: 0; }
-  .workspace-shell .ws-site-tool-select { display: grid; gap: .35rem; margin: 0; width: 100%; min-width: 0; }
-  .workspace-shell .ws-site-tool-select select { width: 100%; max-width: 100%; min-height: 40px; }
-  .ws-site-tool-desktop { display: none; }
   .ws-website-task-quick { padding: .6rem; }
 }

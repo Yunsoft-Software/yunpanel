@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { navigationGroups, navigationItemActive, TOOLS_SETTINGS_GROUPS, commandEntries, groupSiteTabs, normalizePreferences, readPreferences, writePreferences, websiteCount } from '../src/workspace/ui/ux-model.js';
+import { navigationGroups, navigationItemActive, TOOLS_SETTINGS_GROUPS, commandEntries, groupSiteTabs, normalizePreferences, readPreferences, writePreferences, websiteCount, siteNavigationModel, SITE_PRIMARY_TABS } from '../src/workspace/ui/ux-model.js';
 import { SITE_TABS, siteHref, selectedApplication } from '../src/workspace/site-model.js';
 const menu = (manage, owner, reseller = false) => navigationGroups(manage, owner, reseller).flatMap((group) => group.items).map(([to]) => to);
 const source = (path) => readFile(new URL(`../src/workspace/${path}`, import.meta.url), 'utf8');
@@ -183,28 +183,82 @@ test('source: command palette uses actual Owner context and sidebar omits appear
   const palette = await source('ui/CommandPalette.jsx');
   assert.match(palette, /commandEntries\(\{ query, canManage, isOwner, isReseller(?:, isCustomer)?, domains \}\)/);
 });
-test('source: mobile site navigation shows primary task bar plus single selector and tools wrap on narrow screens', async () => {
+test('site navigation keeps at most seven primary tabs and puts every other allowed tool in one menu', () => {
+  const model = siteNavigationModel(SITE_TABS, 'overview');
+  assert.ok(model.primary.length <= 7);
+  assert.deepEqual(model.primary.map((entry) => entry.label), ['Genel bakış', 'Dosyalar', 'Veritabanları', 'Alan adları ve SSL', 'E-posta', 'Yedekleme']);
+  assert.deepEqual(model.primary.find((entry) => entry.id === 'domains').items.map((item) => item.key), ['domains', 'ssl']);
+  assert.deepEqual(model.moreItems.map((item) => item.key).sort(), ['access', 'analytics', 'cron', 'deploy', 'dns', 'hosting', 'logs', 'node', 'php', 'resources', 'settings', 'terminal', 'wordpress'].sort());
+  // Every allowed tab is reachable exactly once, through a tab, a combined tab or the menu.
+  const reachable = [...model.primary.flatMap((entry) => entry.items.map((item) => item.key)), ...model.moreItems.map((item) => item.key)];
+  assert.deepEqual([...reachable].sort(), SITE_TABS.map(([key]) => key).sort());
+  assert.equal(new Set(reachable).size, reachable.length);
+  assert.equal(Object.isFrozen(SITE_PRIMARY_TABS[0]), true);
+});
+test('active tool inside the menu marks the menu; combined domains and SSL tab exposes both tools', () => {
+  const hosting = siteNavigationModel(SITE_TABS, 'hosting');
+  assert.equal(hosting.moreActive.key, 'hosting');
+  assert.equal(hosting.moreActive.label, 'Barındırma ayarları');
+  assert.equal(hosting.primary.some((entry) => entry.active), false);
+  assert.equal(hosting.subTabs, null);
+  const ssl = siteNavigationModel(SITE_TABS, 'ssl');
+  assert.equal(ssl.moreActive, null);
+  assert.equal(ssl.primary.find((entry) => entry.active).id, 'domains');
+  assert.deepEqual(ssl.subTabs.items.map((item) => [item.key, item.label, item.active]), [['domains', 'Alan adları ve yönlendirme', false], ['ssl', 'SSL/TLS sertifikaları', true]]);
+});
+test('site navigation never invents tools the runtime or role does not allow', () => {
+  const readOnly = SITE_TABS.filter(([key]) => ['overview', 'resources', 'hosting', 'domains', 'dns', 'ssl', 'logs', 'settings'].includes(key));
+  const model = siteNavigationModel(readOnly, 'overview');
+  assert.deepEqual(model.primary.map((entry) => entry.id), ['overview', 'domains']);
+  assert.deepEqual(model.moreItems.map((item) => item.key), ['hosting', 'dns', 'logs', 'resources', 'settings']);
+  const sslOnly = siteNavigationModel([['overview', 'Genel bakış'], ['ssl', 'SSL/TLS sertifikaları']], 'ssl');
+  assert.deepEqual(sslOnly.primary.map((entry) => [entry.label, entry.key]), [['Genel bakış', 'overview'], ['SSL/TLS sertifikaları', 'ssl']]);
+  assert.equal(sslOnly.subTabs, null);
+  assert.equal(sslOnly.moreItems.length, 0);
+  const custom = siteNavigationModel([...readOnly, ['custom', 'Kurulu araç']], 'custom');
+  assert.deepEqual(custom.more.at(-1), { id: 'extensions', label: 'Ek araçlar', items: [{ key: 'custom', label: 'Kurulu araç', active: true }] });
+});
+test('site tab names are sentence case and match the overview and menu', () => {
+  const labels = Object.fromEntries(SITE_TABS);
+  assert.equal(labels.overview, 'Genel bakış');
+  assert.equal(labels.hosting, 'Barındırma ayarları');
+  assert.equal(labels.domains, 'Alan adları ve yönlendirme');
+  assert.equal(labels.php, 'PHP ayarları');
+  assert.equal(labels.ssl, 'SSL/TLS sertifikaları');
+  assert.equal(labels.access, 'Erişim hesapları');
+  assert.equal(labels.cron, 'Zamanlanmış görevler');
+  assert.equal(labels.backup, 'Yedekleme ve geri yükleme');
+  assert.equal(labels.resources, 'Site kaynakları');
+  assert.equal(labels.settings, 'Site ayarları');
+  assert.equal(labels.mail, 'E-posta');
+});
+test('source: site navigation is one tab row plus an accessible menu without native dialogs', async () => {
   const nav = await source('ui/SiteNavigation.jsx');
-  assert.match(nav, /groupSiteTabs\(tabs\)/);
-  assert.match(nav, /const activeKey = activeTab;/);
-  assert.doesNotMatch(nav, /activeTab === 'resources' \? 'databases'/);
-  assert.doesNotMatch(nav, /<details|<summary/);
-  assert.match(nav, /ws-site-tool-mobile-primary/);
-  assert.match(nav, /Diğer site araçları/);
-  assert.match(nav, /siteHref\(domainId, key\)/);
+  assert.match(nav, /<nav className="ws-plesk-site-navigation" aria-label="Site araçları">/);
+  assert.match(nav, /siteNavigationModel\(tabs, activeTab\)/);
+  assert.match(nav, /aria-haspopup="menu" aria-expanded=\{open\}/);
+  assert.match(nav, /role="menu"/);
+  assert.match(nav, /role="menuitem"/);
+  for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End', 'Escape', 'Tab']) assert.ok(nav.includes(`'${key}'`) || nav.includes(`${key}:`), key);
+  assert.match(nav, /addEventListener\('pointerdown', outside\)/);
+  assert.match(nav, /siteHref\(domainId, (?:entry|tab)\.key\)/);
+  assert.doesNotMatch(nav, /\b(?:alert|confirm|prompt)\(|<select/);
   const css = await source('ui/plesk-navigation.css');
-  assert.match(css, /flex-wrap: wrap/);
-  assert.match(css, /white-space: normal/);
+  assert.match(css, /nav\.ws-plesk-site-navigation \{[\s\S]*?flex-wrap: nowrap !important;[\s\S]*?overflow: visible !important;/);
+  assert.match(css, /@media \(max-width: 768px\) \{[\s\S]*?\.ws-site-nav-tabs \{[\s\S]*?flex-wrap: nowrap;[\s\S]*?overflow-x: auto;/);
   assert.doesNotMatch(css, /#[a-f0-9]{3,8}\b|font-family:|--ws-[\w-]+\s*:/i);
 });
-test('source: real tools precede recovery; file engine and scope are preserved', async () => {
+test('source: status summary and quick links precede recovery; file engine and scope are preserved', async () => {
   const page = await source('SiteDetailPage.jsx');
-  assert.ok(page.indexOf('<Section title="Site araçları">') < page.indexOf('<ProvisioningRecoveryPanel '));
+  const overview = page.slice(page.indexOf("{tab === 'overview' && <>"));
+  assert.ok(overview.indexOf('<SiteStatusSummary') < overview.indexOf('title="Hızlı erişim"'));
+  assert.ok(overview.indexOf('title="Hızlı erişim"') < overview.indexOf('<Section title="Yayın bilgileri"'));
+  assert.ok(overview.indexOf('<Section title="Yayın bilgileri"') < overview.indexOf('<ProvisioningRecoveryPanel '));
+  assert.doesNotMatch(page, /"Site araçları"|yp-plesk-tool-groups|Web Sunucusu & Nginx|Alan Adları & Yönlendirme/);
   assert.ok(page.includes("tab === 'hosting'"));
   assert.match(page, /<SiteFilesPanel domainId=\{domain.id\}/);
   assert.match(page, /target=\{\{ scope: 'site', websiteId: domain.websiteId \}\}/);
   assert.match(page, /\['resources', 'databases', 'mail'\]\.includes\(tab\)/);
   const settings = page.slice(page.indexOf("{tab === 'settings'"));
   assert.ok(settings.indexOf('<summary>Teknik kayıt kimlikleri</summary>') < settings.indexOf("['Alan adı kimliği'"));
-  for (const key of ['files', 'databases', 'ssl', 'deploy', 'logs', 'dns', 'mail']) assert.ok(page.slice(page.indexOf('const shortcuts'), page.indexOf('const hostingTools')).includes(`['${key}'`), key);
 });

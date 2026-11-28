@@ -1,15 +1,16 @@
 export { formatBytes } from './format-bytes.js';
+import { formatLocaleBytes } from './format-bytes.js';
 
 const DAY = 86400000;
 const ACTIVE_JOBS = new Set(['queued', 'running']);
 const CRON = 'cron';
 const BACKUP = 'backup';
 export const SITE_TABS = [
-  ['overview', 'Genel Bakış'], ['resources', 'Site Kaynakları'], ['node', 'Uygulama'], ['deploy', 'Git / Yayınlama'],
-  ['hosting', 'Barındırma ayarları'], ['domains', 'Alan adları'], ['dns', 'DNS'], ['ssl', 'SSL/TLS Sertifikaları'], ['files', 'Dosyalar'],
+  ['overview', 'Genel bakış'], ['resources', 'Site kaynakları'], ['node', 'Uygulama'], ['deploy', 'Git / Yayınlama'],
+  ['hosting', 'Barındırma ayarları'], ['domains', 'Alan adları ve yönlendirme'], ['dns', 'DNS'], ['ssl', 'SSL/TLS sertifikaları'], ['files', 'Dosyalar'],
   ['databases', 'Veritabanları'], ['mail', 'E-posta'], ['logs', 'Günlükler'], ['analytics', 'İstatistikler'],
-  [CRON, 'Zamanlanmış Görevler'], [BACKUP, 'Yedekleme ve Geri Yükleme'], ['terminal', 'Terminal'],
-  ['php', 'PHP Ayarları'], ['wordpress', 'WordPress'], ['access', 'Erişim Hesapları'], ['settings', 'Site Ayarları'],
+  [CRON, 'Zamanlanmış görevler'], [BACKUP, 'Yedekleme ve geri yükleme'], ['terminal', 'Terminal'],
+  ['php', 'PHP ayarları'], ['wordpress', 'WordPress'], ['access', 'Erişim hesapları'], ['settings', 'Site ayarları'],
 ];
 export function domainTargetLabel(domain) {
   if (domain.targetType === 'redirect') return `Yönlendirme → ${domain.target?.url ?? '—'}`;
@@ -56,17 +57,66 @@ export function safeReturnHref(candidate, fallback = '/websites') {
   }
   return fallback;
 }
+const SSL_TONE_STATE = Object.freeze({ success: 'active', warning: 'warning', danger: 'error', neutral: 'unknown' });
+function formatDay(value) {
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? new Date(time).toLocaleDateString('tr-TR', { dateStyle: 'medium' }) : null;
+}
+// Remaining-day tone: >= 30 success, < 30 warning, < 7 danger.
+export function certificateTone(days) {
+  if (!Number.isFinite(days)) return 'neutral';
+  if (days < 7) return 'danger';
+  return days < 30 ? 'warning' : 'success';
+}
+function withBadge(result, tone) {
+  const expiresAt = result.certificate?.validTo ?? null;
+  const expiryLabel = formatDay(expiresAt);
+  const badgeLabel = Number.isFinite(result.days) && result.days > 0 ? `SSL · ${result.days} gün` : result.label.startsWith('SSL') ? result.label : `SSL · ${result.label}`;
+  return {
+    ...result, tone, badgeState: SSL_TONE_STATE[tone], badgeLabel, expiresAt, expiryLabel,
+    title: expiryLabel ? `SSL sertifikası bitişi: ${expiryLabel}` : `SSL: ${result.label}`,
+  };
+}
+// Existing fields (state, label, certificate, days) keep their meaning; badge fields are additive.
 export function certificateState(domain, certificates, now = Date.now()) {
-  if (!Array.isArray(certificates)) return { state: 'unknown', label: 'SSL bilgisi alınamadı' };
+  if (!Array.isArray(certificates)) return withBadge({ state: 'unknown', label: 'SSL bilgisi alınamadı' }, 'neutral');
   const certificate = certificates.find((item) => item.id === domain.certificateId);
-  if (!certificate) return { state: domain.httpsMode === 'managed' ? 'pending' : 'off', label: domain.httpsMode === 'managed' ? 'Sertifika bekliyor' : 'SSL kapalı' };
-  if (certificate.staging) return { state: 'staging', label: 'Test sertifikası', certificate };
-  if (certificate.state !== 'active') return { state: certificate.state ?? 'unknown', label: certificate.state === 'error' ? 'Sertifika hatası' : 'Sertifika hazır değil', certificate };
+  if (!certificate) {
+    const managed = domain.httpsMode === 'managed';
+    return withBadge({ state: managed ? 'pending' : 'off', label: managed ? 'Sertifika bekliyor' : 'SSL kapalı' }, managed ? 'warning' : 'neutral');
+  }
+  if (certificate.staging) return withBadge({ state: 'staging', label: 'Test sertifikası', certificate }, 'warning');
+  if (certificate.state !== 'active') return withBadge({ state: certificate.state ?? 'unknown', label: certificate.state === 'error' ? 'Sertifika hatası' : 'Sertifika hazır değil', certificate }, certificate.state === 'error' ? 'danger' : 'warning');
   const expiry = Date.parse(certificate.validTo);
-  if (!Number.isFinite(expiry)) return { state: 'unknown', label: 'Süre bilgisi yok', certificate };
+  if (!Number.isFinite(expiry)) return withBadge({ state: 'unknown', label: 'Süre bilgisi yok', certificate }, 'neutral');
   const days = Math.ceil((expiry - now) / DAY);
-  if (days <= 0) return { state: 'expired', label: 'Süresi dolmuş', certificate, days };
-  return { state: days <= 30 ? 'warning' : 'active', label: `${days} gün`, certificate, days };
+  if (days <= 0) return withBadge({ state: 'expired', label: 'Süresi dolmuş', certificate, days }, 'danger');
+  return withBadge({ state: days <= 30 ? 'warning' : 'active', label: `${days} gün`, certificate, days }, certificateTone(days));
+}
+// Compact overview value for one consumption metric from GET /websites/:id/consumption.
+export function consumptionSummary(item, { loading = false } = {}) {
+  if (!item) return { value: loading ? 'Ölçülüyor…' : 'Ölçülemedi', detail: null, state: 'unknown' };
+  if (item.unknown || item.measured === null || item.measured === undefined) return { value: 'Ölçülemedi', detail: null, state: 'unknown' };
+  const value = typeof item.bytes === 'number' && Number.isFinite(item.bytes)
+    ? formatLocaleBytes(item.bytes)
+    : `${item.measured.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ${item.unit && item.unit !== 'count' ? item.unit : ''}`.trim();
+  const limit = item.enforcedLimit ?? item.definedLimit;
+  const detail = Number.isFinite(limit) ? `Sınır: ${limit.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ${item.unit ?? 'MB'}` : 'Sınırsız';
+  const state = item.status === 'exceeded' ? 'error' : item.status === 'warning' ? 'warning' : 'active';
+  return { value, detail, state };
+}
+// Overview quick links: the most used tools, at most six, named exactly like their tabs.
+const QUICK_LINK_ORDER = Object.freeze([
+  ['files', 'folder'], ['databases', 'database'], ['ssl', 'shield'], ['mail', 'mail'],
+  ['backup', 'archive'], ['hosting', 'settings'], ['domains', 'globe'], ['logs', 'file'],
+]);
+export const SITE_QUICK_LINK_LIMIT = 6;
+export function siteQuickLinks(tabs) {
+  const list = Array.isArray(tabs) ? tabs : [];
+  return QUICK_LINK_ORDER.map(([key, icon]) => {
+    const tab = list.find(([tabKey]) => tabKey === key);
+    return tab ? [key, tab[1], icon] : null;
+  }).filter(Boolean).slice(0, SITE_QUICK_LINK_LIMIT);
 }
 /** Compatibility view only: never persists or silently assigns an application. */
 export function matchingApplications(domain, applications) {
