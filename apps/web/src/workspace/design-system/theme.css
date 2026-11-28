@@ -367,11 +367,10 @@ button:disabled {
 .ws-eyebrow { font-weight: 700; color: var(--ws-muted); }
 .ws-button svg { flex-shrink: 0; }
 .workspace-shell :is(button, a, input, select, textarea):focus-visible, .ws-modal :is(button, input, select, textarea):focus-visible { outline: 3px solid #abc7fb; outline-offset: 3px; }
-.workspace-shell input, .workspace-shell select, .workspace-shell textarea, .ws-modal input, .ws-modal select, .ws-modal textarea { width: 100%; min-width: 0; padding: 10px 11px; background: white; border: 1px solid #cad4e2; border-radius: 7px; color: var(--ws-text); font-family: inherit; font-size: 13px; line-height: 1.4; }
+.workspace-shell input, .workspace-shell textarea, .ws-modal input, .ws-modal textarea { width: 100%; min-width: 0; padding: 10px 11px; background: white; border: 1px solid #cad4e2; border-radius: 7px; color: var(--ws-text); font-family: inherit; font-size: 13px; line-height: 1.4; }
 .workspace-shell label, .ws-modal label { overflow-wrap: anywhere; word-break: break-word; }
 .workspace-shell .ws-check, .ws-modal .ws-check { display: flex; align-items: flex-start; gap: 10px; line-height: 1.6; min-width: 0; }
 .workspace-shell .ws-check input[type="checkbox"], .ws-modal .ws-check input[type="checkbox"] { width: 18px; height: 18px; min-height: 18px; flex: 0 0 18px; margin: 1px 0 0; }
-details.ws-section > summary { font-weight: 650; }
 details.ws-section > .ws-section { margin: 16px; }
 .ws-metrics { margin: 0 0 24px; }
 .ws-metric strong { display: block; font-weight: 650; margin: 12px 0 5px; }
@@ -556,7 +555,6 @@ body:has(.workspace-shell) { background: var(--ws-canvas); }
 .workspace-shell .ws-preferences { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border-top: 1px solid #2b3e57; margin: 0; padding: 12px 0; }
 .ws-preferences legend { color: var(--ws-nav-muted); font-size: 11px; }
 .workspace-shell .ws-preferences label { font-size: 11px; color: var(--ws-nav-text); }
-.workspace-shell .ws-preferences select { min-height: 36px; padding: 7px; font-size: 12px; }
 .ws-preferences p { grid-column: 1 / -1; color: #f8d184; font-size: 12px; }
 .ws-main { margin-left: var(--ws-sidebar-width); min-width: 0; }
 .ws-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 64px; padding: 11px 28px; border-bottom: 1px solid var(--ws-border); background: var(--ws-surface-subtle); }
@@ -583,7 +581,7 @@ body:has(.workspace-shell) { background: var(--ws-canvas); }
 .ws-button-danger:hover { background: var(--ws-danger-soft); color: var(--ws-danger) !important; }
 .ws-button:disabled { opacity: .55; cursor: not-allowed; transform: none; }
 .ws-button[aria-busy="true"] { cursor: progress; }
-.workspace-shell :is(input,select,textarea), .ws-modal :is(input,select,textarea) { width: 100%; min-width: 0; min-height: var(--ws-control-height); padding: 10px 12px; border: 1px solid var(--ws-control-border); color: var(--ws-text); font-family: inherit; font-size: 14px; line-height: 1.4; }
+.workspace-shell :is(input,textarea), .ws-modal :is(input,textarea) { width: 100%; min-width: 0; min-height: var(--ws-control-height); padding: 10px 12px; border: 1px solid var(--ws-control-border); color: var(--ws-text); font-family: inherit; font-size: 14px; line-height: 1.4; }
 .workspace-shell :is(input,textarea)::placeholder, .ws-modal :is(input,textarea)::placeholder { color: var(--ws-muted); }
 .workspace-shell label, .ws-modal label { display: grid; gap: 7px; color: var(--ws-text); font-size: 12px; font-weight: 550; }
 .workspace-shell fieldset, .ws-modal fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
@@ -674,10 +672,7 @@ body:has(.workspace-shell) { background: var(--ws-canvas); }
 .ws-notice-warn, .ws-notice-warning { color: var(--ws-warning); background: var(--ws-warning-soft); border-color: var(--ws-warning); }
 .ws-notice-error, .ws-notice-danger { color: var(--ws-danger); background: var(--ws-danger-soft); border-color: var(--ws-danger); }
 .ws-section > .ws-notice { margin: 16px 18px; }
-.ws-disclosure > summary, details.ws-section > summary { padding: 16px 20px; color: var(--ws-muted); font-size: 13px; cursor: pointer; list-style-position: inside; }
-.ws-disclosure[open] > summary, details.ws-section[open] > summary { border-bottom: 1px solid var(--ws-border); }
 .ws-disclosure > .ws-section { margin: 16px; }
-.ws-disclosure .ws-badge { margin-left: 8px; }
 .ws-disclosure .ws-section-body { margin: 0; padding-bottom: 8px; }
 .ws-db-table { table-layout: fixed; }
 .ws-db-table th:nth-child(1) { width: 23%; } .ws-db-table th:nth-child(2) { width: 27%; }
@@ -777,8 +772,6 @@ body:has(.workspace-shell) { background: var(--ws-canvas); }
   .workspace-shell .ws-db-table .ws-row-end { position: absolute; top: 16px; right: 12px; width: auto; padding: 0; }
   .ws-modal { width: calc(100vw - 20px); }
   .ws-modal-footer { position: sticky; bottom: -18px; padding-block: 14px; background: var(--ws-surface); }
-  .ws-disclosure > summary, details.ws-section > summary { padding: 16px; }
-  .ws-disclosure .ws-badge { margin-top: 7px; }
   .authenticated-panel .auth-sessionbar { padding: 7px 12px; }
 }
 @media (max-width: 360px) {
@@ -788,7 +781,7 @@ body:has(.workspace-shell) { background: var(--ws-canvas); }
   .ws-server-metrics .ws-usage-ring { width: 65px; height: 65px; }
   .workspace-shell .ws-console-quicklink { flex-direction: column; align-items: flex-start; gap: 7px; }
 }
-@media (pointer: coarse) { .ws-button, .ws-command-trigger, .workspace-shell select, .ws-modal select { min-height: 44px; } }
+@media (pointer: coarse) { .ws-button, .ws-command-trigger { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) {
   .workspace-shell *, .workspace-shell *::before, .workspace-shell *::after, .ws-modal *, .ws-modal *::before, .ws-modal *::after { animation: none !important; transition: none !important; scroll-behavior: auto; }
 }
@@ -815,7 +808,6 @@ body:has(.workspace-shell) { background: var(--ws-canvas); }
 .ws-history-wait strong { font-size: 13px; color: var(--ws-text); }
 .ws-history-wait span { font-size: 12px; max-width: 44ch; }
 .ws-history-values { margin-top: 16px; }
-.ws-history-values summary { color: var(--ws-muted); font-size: 11px; cursor: pointer; }
 .ws-history-values .ws-table-scroll { max-height: 220px; margin-top: 10px; }
 .ws-server-timestamp { margin: 20px 0 0; padding-top: 12px; border-top: 1px solid var(--ws-border); font-size: 11px; }
 .ws-health-clear { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--ws-success); font-size: 13px; }
@@ -934,6 +926,10 @@ html:root[data-ws-theme='light'] {
   --ws-transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
   --ws-shadow: 0 1px 2px 0 rgba(9, 9, 11, 0.04);
   --ws-overlay-shadow: 0 16px 40px -8px rgba(9, 9, 11, 0.16);
+  /* Native control chevrons: the select arrow is a coloured image per theme;
+     the disclosure arrow is a mask painted with currentColor. */
+  --ws-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2352525b' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  --ws-chevron-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 }
 
 :root[data-ws-theme='dark'],
@@ -1002,6 +998,7 @@ html:root[data-ws-theme='dark'] {
   --ws-transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
   --ws-shadow: none;
   --ws-overlay-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.7);
+  --ws-select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23a1a1aa' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 }
 
 /* Base Canvas & Shell (Flat, Zero Gradients) */
@@ -1532,8 +1529,8 @@ html .ws-modal .ws-button svg {
 }
 
 /* Inputs, Selects, Textareas — Clean 36px Shadcn Controls */
-html .workspace-shell :is(input:not([type='checkbox']):not([type='radio']), select, textarea),
-html .ws-modal :is(input:not([type='checkbox']):not([type='radio']), select, textarea) {
+html .workspace-shell :is(input:not([type='checkbox']):not([type='radio']), textarea),
+html .ws-modal :is(input:not([type='checkbox']):not([type='radio']), textarea) {
   min-height: 36px !important;
   padding: 6px 10px !important;
   border: 1px solid var(--ws-border) !important;
@@ -1544,11 +1541,201 @@ html .ws-modal :is(input:not([type='checkbox']):not([type='radio']), select, tex
   box-shadow: none !important;
 }
 
-html .workspace-shell :is(input:not([type='checkbox']):not([type='radio']), select, textarea):focus,
-html .ws-modal :is(input:not([type='checkbox']):not([type='radio']), select, textarea):focus {
+html .workspace-shell :is(input:not([type='checkbox']):not([type='radio']), textarea):focus,
+html .ws-modal :is(input:not([type='checkbox']):not([type='radio']), textarea):focus {
   border-color: var(--ws-brand) !important;
   outline: 1px solid var(--ws-brand) !important;
   outline-offset: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Native select and details/summary: the single rule set for both controls.
+   Older per-screen select/summary rules were folded in here; add variants
+   below instead of re-styling these controls elsewhere in this file.
+   -------------------------------------------------------------------------- */
+
+/* Select: same 36px box as the text inputs, custom theme-aware chevron. */
+html .workspace-shell select,
+html .ws-modal select {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px !important;
+  padding: 6px 10px !important;
+  border: 1px solid var(--ws-border) !important;
+  border-radius: 6px !important;
+  background-color: var(--ws-surface-subtle) !important;
+  color: var(--ws-text) !important;
+  font-size: 13px !important;
+  line-height: 1.4;
+  box-shadow: none !important;
+  cursor: pointer;
+  transition: var(--ws-transition);
+}
+
+/* Single-choice selects only: list boxes (multiple / size > 1) keep their native rows. */
+html :is(.workspace-shell, .ws-modal, .auth-form, .auth-dialog, .owner-enrollment-card) select:not([multiple], [size]:not([size='1'])) {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  padding-right: 34px !important;
+  background-image: var(--ws-select-chevron) !important;
+  background-repeat: no-repeat !important;
+  background-position: right 10px center !important;
+  background-size: 14px 14px !important;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+html .workspace-shell select:hover:not(:disabled):not(:focus),
+html .ws-modal select:hover:not(:disabled):not(:focus) {
+  border-color: var(--ws-control-border) !important;
+}
+
+html .workspace-shell select:focus,
+html .ws-modal select:focus {
+  border-color: var(--ws-brand) !important;
+  outline: 1px solid var(--ws-brand) !important;
+  outline-offset: 0;
+}
+
+html .workspace-shell select:focus-visible,
+html .ws-modal select:focus-visible {
+  outline: 2px solid var(--ws-focus) !important;
+  outline-offset: 2px;
+}
+
+html .workspace-shell select:disabled,
+html .ws-modal select:disabled {
+  opacity: 1;
+  cursor: not-allowed;
+  color: var(--ws-muted) !important;
+  background-color: var(--ws-surface-hover) !important;
+}
+
+@media (pointer: coarse) {
+  html .workspace-shell select,
+  html .ws-modal select { min-height: 44px !important; }
+}
+
+/* Disclosure: no browser marker; one chevron after the label that turns when open. */
+html :is(.workspace-shell, .ws-modal) details > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: var(--ws-transition);
+}
+
+html :is(.workspace-shell, .ws-modal) details > summary::-webkit-details-marker { display: none; }
+html :is(.workspace-shell, .ws-modal) details > summary::marker { content: ''; }
+
+html :is(.workspace-shell, .ws-modal) details > summary::after {
+  content: '';
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  margin-left: 0;
+  background-color: currentColor;
+  -webkit-mask: var(--ws-chevron-mask) center / 16px 16px no-repeat;
+  mask: var(--ws-chevron-mask) center / 16px 16px no-repeat;
+  opacity: .6;
+  transition: transform 150ms ease, opacity 150ms ease;
+}
+
+html :is(.workspace-shell, .ws-modal) details[open] > summary::after {
+  content: '';
+  transform: rotate(180deg);
+}
+
+html :is(.workspace-shell, .ws-modal) details > summary:is(:hover, :focus-visible)::after { opacity: 1; }
+
+html :is(.workspace-shell, .ws-modal) details > summary:focus-visible {
+  outline: 2px solid var(--ws-focus);
+  outline-offset: 2px;
+}
+
+/* Text disclosures (bare details, boxed .ws-disclosure). Button summaries keep the button look. */
+html :is(.workspace-shell, .ws-modal) details > summary:not(.ws-button) {
+  margin-inline: -8px;
+  padding: 4px 8px;
+  color: var(--ws-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+html :is(.workspace-shell, .ws-modal) details > summary:not(.ws-button):hover { background-color: var(--ws-surface-hover); }
+html :is(.workspace-shell, .ws-modal) details[open] > summary:not(.ws-button) { margin-bottom: 8px; }
+
+html :is(.workspace-shell, .ws-modal) details.ws-disclosure:not(.ws-section) > summary {
+  padding-block: 6px;
+}
+
+html :is(.workspace-shell, .ws-modal) details.ws-disclosure:not(.ws-section)[open] > summary {
+  border-bottom: 1px solid var(--ws-border);
+  border-radius: 6px 6px 0 0;
+}
+
+/* Card disclosures (details.ws-section): header-sized row, chevron at the right edge. */
+html :is(.workspace-shell, .ws-modal) details.ws-section > summary {
+  margin: 0;
+  padding: 14px 18px;
+  font-size: 14px;
+}
+
+html :is(.workspace-shell, .ws-modal) details.ws-section[open] > summary {
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--ws-border);
+  border-radius: 6px 6px 0 0;
+}
+
+html :is(.workspace-shell, .ws-modal) details:is(.ws-section, .ws-disclosure, .ws-list-options, .ws-row-actions-menu) > summary::after { margin-left: auto; }
+html :is(.workspace-shell, .ws-modal) details.ws-section > summary:focus-visible { outline-offset: -2px; }
+
+/* Small "show values" toggle under charts. */
+html :is(.workspace-shell, .ws-modal) details.ws-history-values > summary {
+  color: var(--ws-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+html :is(.workspace-shell, .ws-modal) details.ws-history-values > summary:hover { color: var(--ws-text); }
+
+/* Dropdown-like filter toggle (Websites "Görünüm ve filtreler"): matches the select box. */
+html :is(.workspace-shell, .ws-modal) details.ws-list-options > summary {
+  justify-content: space-between;
+  min-height: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--ws-border);
+  border-radius: 6px;
+  background-color: var(--ws-surface-subtle);
+  color: var(--ws-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+html :is(.workspace-shell, .ws-modal) details.ws-list-options > summary:hover {
+  border-color: var(--ws-control-border);
+  background-color: var(--ws-surface-subtle);
+}
+
+html :is(.workspace-shell, .ws-modal) details.ws-list-options[open] > summary { margin-bottom: 0; }
+
+@media (forced-colors: active) {
+  html :is(.workspace-shell, .ws-modal, .auth-form, .auth-dialog, .owner-enrollment-card) select:not([multiple], [size]:not([size='1'])) {
+    appearance: auto;
+    padding-right: 10px !important;
+    background-image: none !important;
+  }
+
+  html :is(.workspace-shell, .ws-modal) details > summary::after {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
 }
 
 /* Sections, Cards, Metrics, File Browser — Crisp 1px Borders, 8px Radius */
@@ -2082,14 +2269,6 @@ html .workspace-shell details.ws-disclosure {
 
 html .workspace-shell .ws-section > details.ws-disclosure {
   margin: 0 18px 12px !important;
-}
-
-html .workspace-shell details.ws-disclosure > summary {
-  cursor: pointer !important;
-  font-size: 13px !important;
-  font-weight: 600 !important;
-  color: var(--ws-text) !important;
-  padding: 2px 0 !important;
 }
 
 /* Hierarchical Domain -> Subdomain Tree & Shared File Root Pill */
@@ -4198,43 +4377,6 @@ html .workspace-shell .ws-accordion-toggle[aria-expanded='true'] .ws-accordion-c
   }
 }
 
-/* Consistent Disclosure Summaries (Websites filter options, Alan adı bilgileri, Tanılama) */
-html .workspace-shell .ws-list-options > summary {
-  min-height: 36px !important;
-  height: 36px !important;
-  padding: 0 12px !important;
-  border: 1px solid var(--ws-border) !important;
-  border-radius: 6px !important;
-  background: var(--ws-surface-subtle) !important;
-  color: var(--ws-text) !important;
-  font-size: 13px !important;
-  font-weight: 500;
-  gap: 8px !important;
-  justify-content: space-between !important;
-}
-
-html .workspace-shell .ws-list-options > summary::after {
-  content: '▾';
-  margin-left: 6px;
-  color: var(--ws-text-secondary);
-  font-size: 13px;
-  line-height: 1;
-  transition: transform 150ms ease !important;
-}
-
-html .workspace-shell .ws-list-options[open] > summary::after {
-  content: '▾';
-  transform: rotate(180deg) !important;
-}
-
-html .workspace-shell details.ws-section > summary {
-  padding: 14px 18px !important;
-  font-size: 14px !important;
-  font-weight: 600 !important;
-  color: var(--ws-text) !important;
-  cursor: pointer !important;
-}
-
 /* Unified Search Input Containers (FilesPanel, SiteResourcesPanel & CommandPalette) */
 html .workspace-shell label.yf-search,
 html .workspace-shell div.ys-resource-search,
@@ -4584,7 +4726,6 @@ body:has(dialog.ws-modal[open], dialog.auth-dialog[open]) {
 .workspace-shell .ws-nav-count { border-radius: 8px; color: var(--ws-nav-text); background: var(--ws-nav-hover); font-weight: 650; }
 .workspace-shell .ws-nav a.active .ws-nav-count { color: var(--ws-nav-on-active); background: transparent; }
 .workspace-shell .ws-preferences { border: 0; }
-.workspace-shell .ws-preferences select { color: var(--ws-nav-text); background: var(--ws-nav-hover); border-color: transparent; border-radius: 10px; color-scheme: inherit; }
 .workspace-shell .ws-toolbar { background: var(--ws-canvas); border-bottom: 0; padding-block: 16px; }
 .workspace-shell .ws-command-trigger { border-color: transparent; background: var(--ws-surface); border-radius: 99px; padding-inline: 17px; }
 .workspace-shell .ws-command-trigger kbd { padding: 2px 5px; border: 0; background: var(--ws-surface-raised); border-radius: 5px; font-size: 10px; }
@@ -4616,7 +4757,7 @@ body:has(dialog.ws-modal[open], dialog.auth-dialog[open]) {
 .workspace-shell .ws-button-danger[aria-disabled="true"]:hover, .ws-modal .ws-button-danger[aria-disabled="true"]:hover { background: var(--ws-danger-soft); box-shadow: none; }
 .workspace-shell .ws-toolbar-actions .ws-button:not(.ws-button-primary) { background: transparent; }
 .workspace-shell .ws-toolbar-actions .ws-button:not(.ws-button-primary):hover { background: var(--ws-surface); }
-.workspace-shell :is(input,select,textarea), .ws-modal :is(input,select,textarea) { border-radius: var(--ws-radius-control); border-color: var(--ws-control-border); background: var(--ws-surface-subtle); }
+.workspace-shell :is(input,textarea), .ws-modal :is(input,textarea) { border-radius: var(--ws-radius-control); border-color: var(--ws-control-border); background: var(--ws-surface-subtle); }
 .workspace-shell :is(input,select,textarea):disabled, .ws-modal :is(input,select,textarea):disabled { opacity: .55; cursor: not-allowed; background: var(--ws-surface-subtle); color: var(--ws-muted); }
 .workspace-shell :is(input,select,textarea):is([aria-invalid="true"], .is-error, .ws-input-error),
 .ws-modal :is(input,select,textarea):is([aria-invalid="true"], .is-error, .ws-input-error) { border-color: var(--ws-danger) !important; outline-color: var(--ws-danger); background: var(--ws-danger-soft); }
@@ -4626,8 +4767,6 @@ body:has(dialog.ws-modal[open], dialog.auth-dialog[open]) {
 .ws-modal label strong, .ws-modal label { overflow-wrap: anywhere; word-break: break-word; }
 .ws-provisioning-remediation { margin-top: 6px; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; word-break: break-word; }
 .ws-section-body details { margin-top: 12px; padding: 12px 14px; border-radius: var(--ws-radius-control, 12px); background: var(--ws-surface-subtle); color: var(--ws-text); }
-.ws-section-body details > summary { cursor: pointer; font-weight: 600; color: var(--ws-text); outline-offset: 3px; }
-.ws-section-body details[open] > summary { margin-bottom: 10px; }
 .ws-section-body details p { margin: 6px 0; font-size: 12px; color: var(--ws-muted); overflow-wrap: anywhere; }
 .workspace-shell .ws-site-admin-fields { align-items: start; }
 .workspace-shell .ws-site-admin-fields label { min-width: 0; overflow-wrap: anywhere; }
@@ -4663,7 +4802,6 @@ body:has(dialog.ws-modal[open], dialog.auth-dialog[open]) {
 .workspace-shell .ws-empty-icon { border: 0; border-radius: 18px; background: var(--ws-surface-raised); color: var(--ws-muted); padding: 17px; }
 .workspace-shell .ws-empty h3 { font-family: var(--ws-font-display); font-size: 18px; font-weight: 500; }
 .workspace-shell .ws-form-divider, .workspace-shell .ws-form-footer { border-color: var(--ws-border); }
-.workspace-shell .ws-disclosure[open] > summary { border-color: var(--ws-border); }
 .workspace-shell .ws-domain-symbol { border: 0; background: var(--ws-accent-soft); color: var(--ws-accent); border-radius: 12px; width: 36px; height: 36px; }
 .workspace-shell .ws-db-access > .ws-button { border: 0; background: var(--ws-accent-soft); color: var(--ws-accent) !important; }
 /* Quiet neutral cards; a single featured count adds warmth without recolouring status. */
@@ -4718,7 +4856,6 @@ body:has(dialog.ws-modal[open], dialog.auth-dialog[open]) {
 .workspace-shell .yf-tools { padding: 3px 5px 13px; gap: 10px; }
 .workspace-shell .yf-search { border: 0; border-radius: 12px; padding: 0 13px; background: var(--ws-surface-subtle); }
 .workspace-shell .yf-search input { border: 0; }
-.workspace-shell .yf-sort select { border-color: transparent; border-radius: 12px; }
 .workspace-shell .yf-view { padding: 3px; border-radius: 13px; background: var(--ws-surface-subtle); }
 .workspace-shell .yf-view .ws-button { border-radius: 10px; padding: 8px; background: transparent; }
 .workspace-shell .yf-view .ws-button[aria-pressed=true] { color: var(--ws-on-pill) !important; background: var(--ws-pill); }
