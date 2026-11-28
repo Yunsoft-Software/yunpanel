@@ -59,9 +59,15 @@ test('Criterion 1: Static index.html provides default Gece theme to prevent ligh
   // Root HTML tag must declare data-ws-theme="dark" and data-ws-density="comfortable"
   assert.match(indexHtml, /<html\s+[^>]*data-ws-theme="dark"/, 'index.html must have data-ws-theme="dark"');
   assert.match(indexHtml, /<html\s+[^>]*data-ws-density="comfortable"/, 'index.html must have data-ws-density="comfortable"');
-  // Inline script must check existing preference and apply it synchronously before paint
-  assert.match(indexHtml, /localStorage\.getItem\(['"]yunpanel\.ui\.preferences\.v1['"]\)/);
-  assert.match(indexHtml, /document\.documentElement\.dataset\.wsTheme/);
+  // T975: the panel CSP (default-src 'self') blocks inline scripts, so the pre-paint script is a
+  // same-origin file loaded synchronously (no defer/async/module) in <head> before the app bundle.
+  assert.doesNotMatch(indexHtml, /<script>\s*\S/, 'index.html must not contain an inline script');
+  const head = indexHtml.slice(0, indexHtml.indexOf('</head>'));
+  assert.match(head, /<script src="\/theme-boot\.js"><\/script>/);
+  const boot = await readFile(new URL('../public/theme-boot.js', import.meta.url), 'utf8');
+  assert.match(boot, /localStorage\.getItem\(['"]yunpanel\.ui\.preferences\.v1['"]\)/);
+  assert.match(boot, /document\.documentElement\.dataset\.wsTheme/);
+  assert.match(boot, /document\.documentElement\.dataset\.wsDensity/);
 });
 
 test('Criterion 2: Existing saved preferences (light, system, dark) are preserved and never overridden', () => {

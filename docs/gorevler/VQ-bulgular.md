@@ -2276,3 +2276,13 @@
     Sistem veritabanı listesinde (packages/shared/src/database-schema-policy.js) phpMyAdmin'in kendi yapılandırma deposu 'phpmyadmin' (Debian pmadb, pma__* tabloları) yok. Bu yüzden panel bu veritabanını sıradan site veritabanı gibi listeliyor ve siteye bağlamaya izin veriyor. .28'de yp-node.webrich.news sitesine bağlanmış; site DB kullanıcısının phpmyadmin üzerinde tam yetkisi var ve site phpMyAdmin'i pma__* tablolarını gösteriyor. Beklenen: phpmyadmin altyapı veritabanı sayılır; listelenmez, bağlanamaz, oluşturulamaz, yedek/geri yükleme/silme dışında kalır; mevcut hatalı bağ temizlenir.
 
 - **Kabul:** Hata tekrar üretilmiyor; `orkestra/orchestrator.py verify --quick` geçiyor.
+
+### T975 · Tema ön yükleme betiği CSP tarafından engelleniyor
+- **Bağımlı:** —
+- **Dosyalar:** `apps/web/index.html apps/web/public/theme-boot.js apps/web/test/theme-preferences-storage-acceptance.test.js`
+- **Kaynak:** QA · 2026-11-28 22:52
+- **İş:** Önce tekrar üret ve otomatik teste çevir, sonra düzelt. Kayıt:
+
+    apps/web/index.html içindeki satır içi tema betiği, panelin kendi CSP'si (default-src 'self', script için unsafe-inline yok) yüzünden tarayıcıda çalışmıyor (konsolda CSP hatası). Açık tema veya sıkı yoğunluk seçen kullanıcı her sayfa açılışında önce koyu temayı görüyor, tercih React yüklenince uygulanıyor. Beklenen: aynı betik ayrı bir dosyadan (public/theme-boot.js) senkron yüklenir, CSP gevşetilmez.
+
+- **Kabul:** Hata tekrar üretilmiyor; `orkestra/orchestrator.py verify --quick` geçiyor.
