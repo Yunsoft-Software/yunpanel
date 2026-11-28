@@ -2,7 +2,7 @@ import { formatPreciseBytes as formatDatabaseBytes } from './format-bytes.js';
 
 export { formatDatabaseBytes };
 const DATABASE_NAME_PATTERN = /^[A-Za-z0-9_]{1,64}$/;
-const RESERVED_DATABASES = new Set(['information_schema', 'mysql', 'performance_schema', 'sys']);
+const RESERVED_DATABASES = new Set(['information_schema', 'mysql', 'performance_schema', 'sys', 'phpmyadmin']);
 const UUID_PATTERN = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const SITE_USER_PATTERN = /^yunapp-[a-f0-9]{12}$/;
 const DATABASE_USER_PATTERN = /^ydb_[a-f0-9]{24}$/;

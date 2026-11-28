@@ -321,7 +321,7 @@ export function createDatabaseManager({
 export const databaseManager = createDatabaseManager();
 export const databaseManagerPolicy = Object.freeze({
   clientPaths: CLIENT_PATHS,
-  reservedDatabases: Object.freeze(['information_schema', 'mysql', 'performance_schema', 'sys', 'roundcube', 'roundcubemail', 'roundcube_*', 'roundcubemail_*']),
+  reservedDatabases: Object.freeze(['information_schema', 'mysql', 'performance_schema', 'sys', 'phpmyadmin', 'roundcube', 'roundcubemail', 'roundcube_*', 'roundcubemail_*']),
 });
 export const databaseManagerInternals = Object.freeze({
   queryArgs,

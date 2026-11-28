@@ -26,6 +26,9 @@ test('database names mirror the host/protocol safety boundary', () => {
   assert.equal(validDatabaseName('RoundcubeMail_archive'), false);
   assert.equal(validDatabaseName('roundcubemail2'), false);
   assert.equal(validDatabaseName('roundcubemailprod'), false);
+  assert.equal(validDatabaseName('phpmyadmin'), false);
+  assert.equal(validDatabaseName('PhpMyAdmin'), false);
+  assert.equal(validDatabaseName('phpmyadmin_app'), true);
   assert.equal(validDatabaseName('app-main'), false);
   assert.equal(validDatabaseName('../app'), false);
 });

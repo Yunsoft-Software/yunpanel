@@ -246,8 +246,9 @@ test('database binding route rejects extra fields before registry mutation', asy
   assert.deepEqual(calls, []);
 });
 
-test('database binding routes hide and reject internal Roundcube databases', async (t) => {
-  const roundcubeNames = ['roundcube', 'roundcube_sessions', 'roundcubemail', 'roundcubemail2'];
+test('database binding routes hide and reject internal Roundcube and phpMyAdmin databases', async (t) => {
+  // T974: `phpmyadmin` is phpMyAdmin's configuration storage and must never become a site database.
+  const roundcubeNames = ['roundcube', 'roundcube_sessions', 'roundcubemail', 'roundcubemail2', 'phpmyadmin', 'PhpMyAdmin'];
   const { base, calls } = await listen(t);
   for (const name of roundcubeNames) {
     const response = await fetch(`${base}/api/servers/${serverId}/databases/${name}/bind`, {

@@ -2266,3 +2266,13 @@
     YunPanel Roundcube'u /etc/roundcube/config.inc.php (root:yunpanel-roundcube 0640) ile SQLite veritabanında (/var/lib/yunpanel/roundcube/roundcube.sqlite) çalıştırıyor. Debian paketinin roundcube-cleandb.service/timer'ı ise www-data olarak /usr/share/roundcube/bin/cleandb.sh çalıştırıyor; yapılandırmayı okuyamıyor ve .28'de en az 26 Kasım'dan beri her gün 'access denied' ile düşüyor. Webmail etkilenmiyor ama silinmiş kayıt temizliği hiç çalışmıyor ve systemd'de kalıcı başarısız birim görünüyor. Beklenen: YunPanel Roundcube'u yönetirken bu zamanlayıcıyı devre dışı bırakmalı ve aynı temizliği kendi kullanıcısıyla, kendi veritabanında çalıştırmalı (ya da Debian birimini drop-in ile doğru kullanıcıya bağlamalı). Önce tekrar üret ve teste çevir.
 
 - **Kabul:** Hata tekrar üretilmiyor; `orkestra/orchestrator.py verify --quick` geçiyor.
+
+### T974 · phpMyAdmin yapılandırma veritabanı siteye bağlanabiliyor
+- **Bağımlı:** —
+- **Dosyalar:** `packages/shared/src/database-schema-policy.js apps/web/src/workspace/database-model.js packages/host-runtime/src/database-manager.js`
+- **Kaynak:** QA · 2026-11-28 22:43
+- **İş:** Önce tekrar üret ve otomatik teste çevir, sonra düzelt. Kayıt:
+
+    Sistem veritabanı listesinde (packages/shared/src/database-schema-policy.js) phpMyAdmin'in kendi yapılandırma deposu 'phpmyadmin' (Debian pmadb, pma__* tabloları) yok. Bu yüzden panel bu veritabanını sıradan site veritabanı gibi listeliyor ve siteye bağlamaya izin veriyor. .28'de yp-node.webrich.news sitesine bağlanmış; site DB kullanıcısının phpmyadmin üzerinde tam yetkisi var ve site phpMyAdmin'i pma__* tablolarını gösteriyor. Beklenen: phpmyadmin altyapı veritabanı sayılır; listelenmez, bağlanamaz, oluşturulamaz, yedek/geri yükleme/silme dışında kalır; mevcut hatalı bağ temizlenir.
+
+- **Kabul:** Hata tekrar üretilmiyor; `orkestra/orchestrator.py verify --quick` geçiyor.
