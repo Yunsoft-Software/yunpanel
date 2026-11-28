@@ -105,7 +105,8 @@ test('SSL badge says "SSL · N gün", carries the expiry date and changes tone a
     assert.match(status, new RegExp(`<span class="ws-website-task-ssl" title="${title}"><span class="ws-badge ${tone}"><span aria-hidden="true"></span>SSL · ${days} gün</span><span class="ws-sr-only">${title}</span></span>`));
   }
   assert.match(parts(renderCard('d-off')).status, /<span class="ws-website-task-ssl"><span class="ws-badge ws-badge-neutral"><span aria-hidden="true"><\/span>SSL kapalı<\/span>/);
-  assert.equal(sslBadge({ state: 'active', days: 30, certificate: { validTo: validIn(30) } }).state, 'active');
+  assert.equal(sslBadge({ state: 'active', days: 31, certificate: { validTo: validIn(31) } }).state, 'active');
+  assert.equal(sslBadge({ state: 'warning', days: 30, certificate: { validTo: validIn(30) } }).state, 'warning');
   assert.equal(sslBadge({ state: 'warning', days: 29, certificate: { validTo: validIn(29) } }).state, 'warning');
   assert.equal(sslBadge({ state: 'warning', days: 7, certificate: { validTo: validIn(7) } }).state, 'warning');
   assert.equal(sslBadge({ state: 'warning', days: 6, certificate: { validTo: validIn(6) } }).state, 'error');

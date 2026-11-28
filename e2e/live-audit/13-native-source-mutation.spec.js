@@ -269,7 +269,10 @@ test('@mutation source three-step form creates an uploaded static site without G
  const target=uploadedStatic.ledger;m.fixture.extraStatic={...target};m.fixture.createdWebsiteIds.push(target.websiteId);m.fixture.createdDomainIds.push(target.domainId);saveManifest(m);
  const application=check(await apiCall(liveApi.api,liveApi.csrf,'GET','/api/panel/applications/'+target.applicationId),'static.upload.application');expect(application.state).toBe('active');expect(application.repositoryUrl).toBe(null);expect(application.currentCommitSha).toBe(null);
  const marker='<!doctype html><html lang="tr"><head><title>Uploaded site</title></head><body><h1>STATIC-NATIVE-'+m.runId+'</h1></body></html>';await uploadedStatic.upload('index.html',marker);const actual=await uploadedStatic.http('/');expect(actual.status).toBe(200);expect(actual.body).toBe(marker);
- await ready(page,uploadedStatic.route('files'));await expect(main(page)).toContainText('index.html');await expect(page.getByRole('navigation',{name:'Site araçları'}).getByRole('link',{name:/Git/})).toHaveCount(0);record('static.upload.actual-html',{verified:true,websiteId:target.websiteId,noGitRequired:true});
+ await ready(page,uploadedStatic.route('files'));await expect(main(page)).toContainText('index.html');const siteNav=page.getByRole('navigation',{name:'Site araçları'});await expect(siteNav.getByRole('link',{name:/Git/})).toHaveCount(0);
+ // Git / Yayınlama lives in the "Diğer araçlar" menu: open it so the absence check covers the menu items too, then close it.
+ const more=siteNav.getByRole('button',{name:/^Diğer araçlar/});await more.click();const toolsMenu=page.getByRole('menu',{name:'Diğer araçlar',exact:true});await expect(toolsMenu).toBeVisible();await expect(toolsMenu.getByRole('menuitem').first()).toBeVisible();await expect(toolsMenu.getByRole('menuitem',{name:/Git/})).toHaveCount(0);await page.keyboard.press('Escape');await expect(toolsMenu).toHaveCount(0);await expect(more).toHaveAttribute('aria-expanded','false');
+ record('static.upload.actual-html',{verified:true,websiteId:target.websiteId,noGitRequired:true});
 });
 
 if(managedRepairEnabled)test('@mutation @managed-repair source managed phpMyAdmin repair stages actual templates and verifies the native gateway', async ({ liveApi }) => {

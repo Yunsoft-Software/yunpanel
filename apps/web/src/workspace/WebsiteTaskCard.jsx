@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import { Badge, Button, Icon, LinkButton } from './PanelKit.jsx';
-import { certificateState, externalSiteUrl, siteHref } from './site-model.js';
+import { certificateBadgeState, certificateState, externalSiteUrl, siteHref } from './site-model.js';
 
 function TaskLink({ tool, domainName, id }) {
   return <div className="ws-website-task" title={tool.reason ?? undefined}>
@@ -20,7 +20,7 @@ export function sslBadge(ssl) {
   const expiry = Date.parse(ssl?.certificate?.validTo);
   const title = Number.isFinite(expiry) ? `Sertifika bitiş tarihi: ${expiryFormat.format(expiry)}` : undefined;
   if (!['active', 'warning'].includes(ssl?.state) || !Number.isFinite(ssl.days)) return { state: ssl?.state ?? 'unknown', label: ssl?.label, title };
-  return { state: ssl.days < 7 ? 'error' : ssl.days < 30 ? 'warning' : 'active', label: `SSL · ${ssl.days} gün`, title };
+  return { state: certificateBadgeState(ssl.days), label: `SSL · ${ssl.days} gün`, title };
 }
 
 export default function WebsiteTaskCard({ row, tasks, certificates, filtering, onToggle }) {

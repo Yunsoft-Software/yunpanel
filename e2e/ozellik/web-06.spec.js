@@ -181,7 +181,7 @@ test.describe.serial('WEB-06 Domain askıya alma, kapatma, etkinleştirme ve gü
       }
       return await accessSection.locator('text=Askıda').first().isVisible().catch(() => false);
     }, { timeout: 30000, intervals: [2000, 3000] }).toBe(true);
-    const resumeBtn = accessSection.locator('button', { hasText: 'Yayını Etkinleştir' });
+    const resumeBtn = accessSection.locator('button', { hasText: 'Yayını etkinleştir' });
     await expect(resumeBtn).toBeVisible({ timeout: 15000 });
 
     // Web siteleri listesinde site kartında "Yayını etkinleştir" bağlantısı çıktığını doğrula
@@ -194,10 +194,10 @@ test.describe.serial('WEB-06 Domain askıya alma, kapatma, etkinleştirme ve gü
     const suspendedResponse = await vhostGet(primaryDomain);
     expect([200, 301, 404, 502, 503]).toContain(suspendedResponse.status);
 
-    // 5. Ayarlar sekmesine dön ve Yayını Etkinleştir (Resume)
+    // 5. Ayarlar sekmesine dön ve Yayını etkinleştir (Resume)
     await page.goto(`/websites/${encodeURIComponent(createdDomainId)}/settings`);
     const resumeBtnOnSettings = page.locator('section').filter({ has: page.locator('h2, h3', { hasText: 'Site erişimi' }) })
-      .locator('button', { hasText: 'Yayını Etkinleştir' });
+      .locator('button', { hasText: 'Yayını etkinleştir' });
     await expect(resumeBtnOnSettings).toBeVisible({ timeout: 15000 });
     await resumeBtnOnSettings.click();
 

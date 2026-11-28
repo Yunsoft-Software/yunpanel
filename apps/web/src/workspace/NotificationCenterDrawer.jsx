@@ -395,7 +395,7 @@ export function NotificationCenterDrawer({ open = true, onClose, initialTab = 't
                           <Button onClick={() => { observe?.(alert.job); onClose?.(); }}>İncele</Button>
                         ) : null}
                         {alert.category === 'domain' ? (
-                          <LinkButton to={`${alert.href}?quickResume=1`} variant="primary" onClick={() => onClose?.()}>▶ Yayını Etkinleştir</LinkButton>
+                          <LinkButton to={`${alert.href}?quickResume=1`} icon="check" variant="primary" onClick={() => onClose?.()}>Yayını etkinleştir</LinkButton>
                         ) : null}
                         <LinkButton to={alert.href} onClick={() => onClose?.()}>{alert.actionLabel}</LinkButton>
                         <Button onClick={() => dismissAlert(alert.id)}>Kapat</Button>

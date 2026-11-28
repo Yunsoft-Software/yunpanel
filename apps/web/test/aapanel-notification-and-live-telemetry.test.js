@@ -205,7 +205,8 @@ test('NotificationCenterDrawer renders and switches between Görev Kuyruğu, Sis
   assert.match(alertsHtml, /Askıya alınmış alan adı/);
   assert.match(alertsHtml, /Uyarıları Temizle/);
   assert.match(alertsHtml, /Kapat/);
-  assert.match(alertsHtml, /▶ Yayını Etkinleştir/);
+  assert.match(alertsHtml, />Yayını etkinleştir</);
+  assert.doesNotMatch(alertsHtml, /▶|Yayını Etkinleştir/);
   assert.match(alertsHtml, /quickResume=1/);
 
   const noticesTree = React.createElement(

@@ -177,7 +177,7 @@ function AliasReview({ plan, busy, onCancel, onSave }) {
       ['Korunan ana alan adı', plan.base.primaryDomain],
     ]} />
     {plan.certificateDetached && <div className="ws-notice ws-notice-warn" role="alert">Bu değişiklik mevcut SSL sertifikasının alan adıyla bağlantısını kaldırır. Yeni kapsam için SSL/TLS işlemi gerekir; sertifika dosyasının silinmesi anlamına gelmez.</div>}
-    <p>Kaydet, kaydı günceller; canlı yönlendirmeyi değiştirmez. Sonrasında Yayına uygula ile devam edilir. DNS ve posta kaydı oluşturulmaz.</p>
+    <p>Kaydet, kaydı günceller; canlı yönlendirmeyi değiştirmez. Sonrasında Yayına uygula ile devam edilir. DNS ve e-posta kaydı oluşturulmaz.</p>
     <form onSubmit={(event) => { event.preventDefault(); if (!busy && (!requiresTyping || confirmation === plan.base.primaryDomain)) onSave(); }}>
       {requiresTyping && <label>Etkiyi onaylamak için <strong>{plan.base.primaryDomain}</strong> yazın<input value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required autoComplete="off" spellCheck={false} disabled={busy} /></label>}
       <footer className="ws-modal-footer"><ModalCloseButton disabled={busy}>Vazgeç</ModalCloseButton><Button variant="primary" type="submit" disabled={busy || (requiresTyping && confirmation !== plan.base.primaryDomain)}>Kaydet</Button></footer>

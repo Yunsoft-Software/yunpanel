@@ -91,7 +91,7 @@ export default function NotificationSettingsPanel() {
             const result = await panelRequest('/notifications/test', {
               method: 'POST', body: { channel: 'email', target: values.address.trim() || null },
             });
-            setNotice(`Deneme ${result.recipient} için posta sunucusuna iletildi. Gelmezse spam klasörüne bakın.`);
+            setNotice(`Deneme ${result.recipient} için e-posta sunucusuna iletildi. Gelmezse spam klasörüne bakın.`);
           })}>Deneme gönder</Button>
         </div>
       </form>}

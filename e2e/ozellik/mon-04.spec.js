@@ -136,9 +136,13 @@ test.describe('MON-04 Web/mail/sistem log görüntüleme, filtre/arama ve rotasy
     createdDomainId = match[1];
 
     // 2. Sitenin "Günlükler / Loglar" sekmesine geç
+    // Site günlükleri sitenin "Diğer araçlar" menüsündedir; kenar menüdeki genel Günlükler bağlantısı kullanılmaz.
     await page.goto(`/websites/${encodeURIComponent(createdDomainId)}`);
-    const logsTab = page.locator('a[href$="/logs"], nav a:has-text("Günlükler"), nav a:has-text("Loglar")').first();
+    const siteNav = page.getByRole('navigation', { name: 'Site araçları', exact: true });
+    await siteNav.getByRole('button', { name: /^Diğer araçlar/ }).click({ timeout: 10000 });
+    const logsTab = page.getByRole('menu', { name: 'Diğer araçlar', exact: true }).getByRole('menuitem', { name: 'Günlükler', exact: true });
     await expect(logsTab).toBeVisible({ timeout: 10000 });
+    await expect(logsTab).toHaveAttribute('href', new RegExp(`^/websites/${encodeURIComponent(createdDomainId)}/logs(?:\\?|$)`));
     await logsTab.click();
     await expect(page).toHaveURL(new RegExp(`/websites/${encodeURIComponent(createdDomainId)}/logs`));
 

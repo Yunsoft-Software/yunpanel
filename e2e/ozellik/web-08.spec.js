@@ -211,8 +211,8 @@ test.describe.serial('WEB-08 Önizleme, geçici domain ve site açma bağlantıl
       await expect(confirmSubmit).toBeEnabled({ timeout: 5000 });
       await confirmSubmit.click();
 
-      // Askıya alma başarılı olunca Yayını Etkinleştir butonu çıkar
-      const resumeBtn = accessSection.locator('button', { hasText: 'Yayını Etkinleştir' });
+      // Askıya alma başarılı olunca Yayını etkinleştir düğmesi çıkar
+      const resumeBtn = accessSection.locator('button', { hasText: 'Yayını etkinleştir' });
       await expect(resumeBtn).toBeVisible({ timeout: 30000 });
 
       // Web siteleri listesinde site kartında "Yayını etkinleştir" bağlantısı çıktığını doğrula
@@ -228,7 +228,7 @@ test.describe.serial('WEB-08 Önizleme, geçici domain ve site açma bağlantıl
       // Yeniden etkinleştir ve normale dön
       await gotoAuthenticated(page, `/websites/${encodeURIComponent(createdDomainId)}/settings`);
       const resumeBtnOnSettings = page.locator('section').filter({ has: page.locator('h2, h3', { hasText: 'Site erişimi' }) })
-        .locator('button', { hasText: 'Yayını Etkinleştir' });
+        .locator('button', { hasText: 'Yayını etkinleştir' });
       await expect(resumeBtnOnSettings).toBeVisible({ timeout: 15000 });
       await resumeBtnOnSettings.click();
     } else {

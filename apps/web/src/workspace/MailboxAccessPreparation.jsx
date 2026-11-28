@@ -45,7 +45,7 @@ export default function MailboxAccessPreparation({ mailbox, domain, canManage, b
       <Button disabled={!available || view?.enabled !== false} onClick={() => flow.current?.prepare('apply')}>Değişikliği sunucuya uygula…</Button>
       <Button icon="refresh" disabled={busy || blocked} onClick={() => flow.current?.load()}>Erişim durumunu yenile</Button>
     </div>
-    <p className="ws-muted">Uygulama, mevcut ortak posta yapılandırmasını kullanır. Başka kaydedilmiş bekleyen düzenlemeler varsa onlar da uygulanabilir. <LinkButton to={href}>Yapılandırmayı incele</LinkButton></p>
+    <p className="ws-muted">Uygulama, mevcut ortak e-posta yapılandırmasını kullanır. Başka kaydedilmiş bekleyen düzenlemeler varsa onlar da uygulanabilir. <LinkButton to={href}>Yapılandırmayı incele</LinkButton></p>
     {occupied && !approval && <p role="status">{state.status === 'waiting' ? 'Yapılandırma işi sunucuda bekleniyor…' : 'Hesap ve yapılandırma doğrulanıyor…'}</p>}
     {state.applied && <p role="status">Yapılandırma işi doğrulandı. Yedekli silmeye devam edebilirsiniz; silme işi hesap erişimini ve Dovecot oturumlarını ayrıca denetler.</p>}
     {state.job && <p>Yapılandırma işi: <code>{state.job.id}</code></p>}
@@ -55,7 +55,7 @@ export default function MailboxAccessPreparation({ mailbox, domain, canManage, b
     </form>}
     {approval && <ConfirmDialog key={approval.confirmation} title={approval.action === 'disable' ? 'Yalnız seçilen hesabı kapat' : 'Hesap değişikliğini uygula'}
       message={approval.action === 'disable' ? `${mailbox.address} kapalı olarak kaydedilecek. Diğer hesaplar ve alan adı kapatılmayacak. Sunucuya uygulama sonraki adımdır.`
-        : `${mailbox.address} kapalı kalacak, alan adının mevcut durumu korunacak. Önizlemesi doğrulanan ortak posta yapılandırması uygulanacak; diğer bekleyen kayıt değişiklikleri de dahil olabilir.`}
+        : `${mailbox.address} kapalı kalacak, alan adının mevcut durumu korunacak. Önizlemesi doğrulanan ortak e-posta yapılandırması uygulanacak; diğer bekleyen kayıt değişiklikleri de dahil olabilir.`}
       confirmation={approval.confirmation} busy={busy} error={state.error} onCancel={() => flow.current?.cancel()}
       onConfirm={() => { if (!blocked) return flow.current?.perform(approval, approval.confirmation); return undefined; }}
       confirmLabel={approval.action === 'disable' ? 'Bu hesabı kapat' : 'Önizlenen yapılandırmayı uygula'} />}

@@ -29,7 +29,7 @@ const CONSUMPTION_ROWS = Object.freeze([
   ['trafficMb', 'Aylık Trafik', true],
   ['diskInodes', 'Disk Inode', false],
   ['databaseStorageMb', 'Veritabanı Depolama', false],
-  ['mailStorageMb', 'Posta Depolama', false],
+  ['mailStorageMb', 'E-posta depolama', false],
   ['mailboxes', 'Posta Kutusu Sayısı', false],
   ['cpuPercent', 'CPU Kullanımı', false],
   ['memoryMb', 'Bellek', false],

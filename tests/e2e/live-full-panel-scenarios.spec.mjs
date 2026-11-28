@@ -288,7 +288,7 @@ test('SCN-V3-04: Unbound / Suspended domain mail.webrich.news 1-Click Unsuspend 
   );
   assert.match(mainText, /mail\.webrich\.news/, 'Settings page must display mail.webrich.news');
 
-  const unsuspendBtn = page.locator('button:has-text("Yayını Etkinleştir (Askıdan Çıkar)")');
+  const unsuspendBtn = page.locator('button:has-text("Yayını etkinleştir")');
   if (await unsuspendBtn.isVisible()) {
     await unsuspendBtn.click();
     await page.waitForTimeout(1000);

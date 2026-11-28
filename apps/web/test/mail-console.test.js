@@ -41,7 +41,7 @@ test('mailboxes panel exposes connection settings, reception, and test delivery 
   assert.match(mailboxesSource, /getMailboxDeliveryDiagnostics/);
   assert.match(mailboxesSource, /sendMailboxTestDelivery/);
   assert.match(mailboxesSource, /İstemci Bağlantı Ayarları/);
-  assert.match(mailboxesSource, /Posta Kutusu Durumu/);
+  assert.match(mailboxesSource, /Posta kutusu durumu/);
   assert.match(mailboxesSource, /DNS ve Doğrulama Durumu/);
   assert.match(mailboxesSource, /Teslimat Testi/);
 });
@@ -685,7 +685,7 @@ test('fixture component actions: authentic SMTP test delivery, DKIM preview & ap
   const diagModal = container.querySelector('.ws-modal');
   assert.ok(diagModal, 'MailboxDiagnosticsModal must be open');
   assert.ok(diagModal.textContent.includes('İstemci Bağlantı Ayarları'), 'Modal renders client connection settings');
-  assert.ok(diagModal.textContent.includes('Posta Kutusu Durumu'), 'Modal renders mailbox reception status');
+  assert.ok(diagModal.textContent.includes('Posta kutusu durumu'), 'Modal renders mailbox reception status');
 
   const mbTestInput = diagModal.querySelector('input');
   assert.ok(mbTestInput, 'Test recipient input in mailbox modal');

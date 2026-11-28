@@ -26,7 +26,8 @@ const cert = (days) => [{ id: 'c1', state: 'active', validTo: new Date(NOW + day
 
 test('SSL badge reads "SSL · N gün" with tone by remaining days and keeps the old fields', () => {
   assert.equal(certificateTone(45), 'success');
-  assert.equal(certificateTone(30), 'success');
+  assert.equal(certificateTone(31), 'success');
+  assert.equal(certificateTone(30), 'warning');
   assert.equal(certificateTone(29), 'warning');
   assert.equal(certificateTone(7), 'warning');
   assert.equal(certificateTone(6), 'danger');
@@ -40,8 +41,9 @@ test('SSL badge reads "SSL · N gün" with tone by remaining days and keeps the 
   assert.equal(ok.badgeState, 'active');
   assert.equal(ok.expiresAt, cert(42)[0].validTo);
   assert.match(ok.title, /^SSL sertifikası bitişi: /);
-  // The older 30-day warning state is unchanged for existing consumers.
-  assert.deepEqual([certificateState(domain, cert(30), NOW).state, certificateState(domain, cert(30), NOW).tone], ['warning', 'success']);
+  // The badge tone uses the same threshold as the 30-day warning state (30 days included).
+  assert.deepEqual([certificateState(domain, cert(30), NOW).state, certificateState(domain, cert(30), NOW).tone, certificateState(domain, cert(30), NOW).badgeState], ['warning', 'warning', 'warning']);
+  assert.deepEqual([certificateState(domain, cert(31), NOW).state, certificateState(domain, cert(31), NOW).tone, certificateState(domain, cert(31), NOW).badgeState], ['active', 'success', 'active']);
   assert.deepEqual([certificateState(domain, cert(20), NOW).tone, certificateState(domain, cert(20), NOW).badgeState], ['warning', 'warning']);
   assert.deepEqual([certificateState(domain, cert(3), NOW).tone, certificateState(domain, cert(3), NOW).badgeState], ['danger', 'error']);
   const expired = certificateState(domain, cert(-2), NOW);
@@ -204,6 +206,16 @@ test('Real Playwright Chromium: grouped site tabs, keyboard menu, every tool rea
     await menu.waitFor();
     await page.getByRole('heading', { name: 'overview.example.test' }).first().click();
     await menu.waitFor({ state: 'detached' });
+    // Tab and Shift+Tab on the open menu button close the menu and let focus move on.
+    for (const key of ['Tab', 'Shift+Tab']) {
+      await more.click();
+      await menu.waitFor();
+      assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-haspopup')), 'menu');
+      await page.keyboard.press(key);
+      await menu.waitFor({ state: 'detached' });
+      assert.equal(await more.getAttribute('aria-expanded'), 'false', `${key} must close the menu`);
+      assert.notEqual(await page.evaluate(() => document.activeElement?.getAttribute('aria-haspopup')), 'menu', `${key} must move focus off the menu button`);
+    }
 
     // Every allowed tool is reachable from the tab row, the combined tab or the menu, with unchanged URLs.
     const reached = new Set(['overview']);

@@ -46,6 +46,7 @@ function MoreToolsMenu({ model, domainId, query }) {
       else show(target);
     }
     else if (event.key === 'Escape' && open) { event.preventDefault(); close(true); }
+    else if (event.key === 'Tab' && open) setOpen(false);
   }
   function menuKey(event) {
     const index = itemRefs.current.indexOf(document.activeElement);
