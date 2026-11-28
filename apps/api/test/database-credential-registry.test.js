@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -142,4 +142,24 @@ test('the shortest and longest allowed passwords still reopen after a restart (A
     await reopened.init();
     assert.equal((await reopened.materializeCredential(created.id, { expectedRevision: created.revision })).password, initialPassword);
   }
+});
+
+test('T974: a persisted credential on a database that later became infrastructure loads but is hidden from lists', async (t) => {
+  const state = await fixture(t);
+  const credential = await state.registry.createCredential({
+    databaseBindingId: bindingId,
+    confirmation: `create-database-credential:${bindingId}:${expectedUsername}`,
+  });
+  const stored = JSON.parse(await readFile(state.filePath, 'utf8'));
+  stored.credentials[0].databaseName = 'phpmyadmin';
+  await writeFile(state.filePath, JSON.stringify(stored), { mode: 0o600 });
+  const reopened = createDatabaseCredentialRegistry({
+    filePath: state.filePath,
+    masterKey,
+    getDatabaseBinding: async (id) => id === bindingId ? binding({ databaseName: 'phpmyadmin' }) : null,
+    now: () => Date.parse('2026-09-13T02:30:00.000Z'),
+  });
+  await reopened.init();
+  assert.equal((await reopened.getCredential(credential.id)).databaseName, 'phpmyadmin', 'kept so it can be deleted');
+  assert.deepEqual(await reopened.listCredentials({ serverId }), [], 'hidden like its binding');
 });

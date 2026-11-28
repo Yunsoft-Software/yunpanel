@@ -3,6 +3,7 @@ import {
   createDatabaseCredentialHostStateStore,
   DatabaseCredentialHostStateError,
 } from './database-credential-host-state.js';
+import { isInfrastructureDatabase } from '@yunpanel/shared';
 import { databaseManagerInternals } from './database-manager.js';
 
 const CLIENT_PATHS = Object.freeze(['/usr/bin/mariadb', '/usr/bin/mysql']);
@@ -64,7 +65,9 @@ function normalizeBundle(value, { requirePassword }) {
     || typeof value.databaseName !== 'string' || !DATABASE_NAME_PATTERN.test(value.databaseName)
     || typeof value.username !== 'string' || !USERNAME_PATTERN.test(value.username)
     || value.host !== 'localhost'
-    || (requirePassword && (typeof value.password !== 'string' || !PASSWORD_PATTERN.test(value.password)))) {
+    || (requirePassword && (typeof value.password !== 'string' || !PASSWORD_PATTERN.test(value.password)))
+    // T974: grants are never applied on infrastructure databases; revoking them (delete) stays possible.
+    || (requirePassword && isInfrastructureDatabase(value.databaseName))) {
     throw new DatabaseCredentialManagerError('database_credential_bundle_invalid', 'Database credential bundle is invalid');
   }
   return Object.freeze({ ...value, privileges: Object.freeze(normalizePrivileges(value.privileges)) });

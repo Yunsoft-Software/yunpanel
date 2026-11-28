@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { OPERATIONS } from '@yunpanel/protocol';
+import { isInfrastructureDatabase } from '@yunpanel/shared';
 
 const SHA256_PATTERN = /^[a-f0-9]{64}$/;
 const ACTIVE_JOB_STATUSES = new Set(['queued', 'running']);
@@ -74,8 +75,15 @@ export function createDatabaseCredentialApplyService({
     }
   }
 
+  function refuseInfrastructureApply(binding) {
+    if (isInfrastructureDatabase(binding.databaseName)) {
+      throw new DatabaseCredentialApplyError('database_infrastructure_credential_forbidden', 'Infrastructure database grants cannot be applied', 403);
+    }
+  }
+
   async function preview(credentialId, operation) {
     const { credential, binding } = await stateFor(credentialId);
+    if (operation === OPERATIONS.DATABASE_CREDENTIAL_APPLY) refuseInfrastructureApply(binding);
     await assertIdle(binding.serverId);
     const identity = Object.freeze({
       version: 1,
@@ -136,6 +144,7 @@ export function createDatabaseCredentialApplyService({
 
   async function resumeApply(credentialId, { authorization = null, createDatabase = false } = {}) {
     const { credential, binding } = await stateFor(credentialId);
+    refuseInfrastructureApply(binding);
     const jobs = await jobRegistry.listJobs({ serverId: binding.serverId, resourceType: 'database', resourceId: binding.databaseName });
     const matching = jobs.filter((job) => job.operation === OPERATIONS.DATABASE_CREDENTIAL_APPLY
       && job.payload?.databaseCredentialId === credential.id && job.payload.expectedCredentialRevision === credential.revision

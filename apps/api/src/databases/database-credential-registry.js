@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto';
-import { assertUuid } from '@yunpanel/shared';
+import { assertUuid, isInfrastructureDatabase } from '@yunpanel/shared';
 import { normalizeEnvironmentMasterKey } from '../applications/application-environment-registry.js';
 import { readJsonWithFallback, writeTextAtomic } from '@yunpanel/shared/json-file-store';
 
@@ -374,6 +374,8 @@ export function createDatabaseCredentialRegistry({
     const normalizedWebsiteId = websiteId === null ? null : uuid(websiteId, 'websiteId');
     const normalizedApplicationId = applicationId === null ? null : uuid(applicationId, 'applicationId');
     return state.credentials
+      // T974: a legacy credential on an infrastructure database stays hidden like its binding.
+      .filter((record) => !isInfrastructureDatabase(record.databaseName))
       .filter((record) => normalizedServerId === null || record.serverId === normalizedServerId)
       .filter((record) => normalizedWebsiteId === null || record.websiteId === normalizedWebsiteId)
       .filter((record) => normalizedApplicationId === null || record.applicationId === normalizedApplicationId)

@@ -314,12 +314,12 @@ async function invoke(app, method, route, { params = {}, query = {}, body = unde
   return { status, payload };
 }
 
-function fixture() {
+function fixture({ fixtureDatabaseName = 'app_main' } = {}) {
   const calls = [];
   const binding = {
     id: bindingId,
     serverId,
-    databaseName: 'app_main',
+    databaseName: fixtureDatabaseName,
     websiteId: '42345678-1234-4234-8234-123456789012',
     applicationId: '52345678-1234-4234-8234-123456789012',
     unixUser: 'yunapp-0123456789ab',
@@ -329,7 +329,7 @@ function fixture() {
     id: credentialId,
     databaseBindingId: bindingId,
     serverId,
-    databaseName: 'app_main',
+    databaseName: fixtureDatabaseName,
     websiteId: binding.websiteId,
     applicationId: binding.applicationId,
     siteUnixUser: binding.unixUser,
@@ -367,7 +367,7 @@ function fixture() {
           status: 'succeeded',
           operation: 'database.credential.delete',
           resourceType: 'database',
-          resourceId: 'app_main',
+          resourceId: fixtureDatabaseName,
           result: {
             databaseCredentialId: credentialId,
             databaseBindingId: bindingId,
@@ -477,4 +477,31 @@ test('credential finalization requires matching successful host delete evidence'
     expectedRevision: 3,
     confirmation: `delete-database-credential:${credentialId}:3`,
   });
+});
+
+test('T974: a legacy infrastructure credential can only be deleted, never granted, rotated or applied', async () => {
+  const { app, calls } = fixture({ fixtureDatabaseName: 'phpmyadmin' });
+  const refused = (error) => error.code === 'database_infrastructure_credential_forbidden' && error.status === 403;
+  await assert.rejects(invoke(app, 'POST', '/api/servers/:serverId/database-bindings/:bindingId/credential', {
+    params: { serverId, bindingId },
+    body: { privileges: ['SELECT'], confirmation: `create-database-credential:${bindingId}:${username}` },
+  }), refused);
+  await assert.rejects(invoke(app, 'PATCH', '/api/servers/:serverId/database-credentials/:credentialId/grants', {
+    params: { serverId, credentialId },
+    body: { expectedRevision: 3, privileges: ['SELECT'], confirmation: `set-database-grants:${credentialId}:3` },
+  }), refused);
+  await assert.rejects(invoke(app, 'POST', '/api/servers/:serverId/database-credentials/:credentialId/password/rotate', {
+    params: { serverId, credentialId },
+    body: { expectedRevision: 3, confirmation: `rotate-database-password:${credentialId}:3` },
+  }), refused);
+  await assert.rejects(invoke(app, 'GET', '/api/servers/:serverId/database-credentials/:credentialId/apply-preview', {
+    params: { serverId, credentialId },
+  }), refused);
+  assert.equal(calls.some(([name]) => ['create', 'grants', 'rotate', 'previewApply', 'queueApply'].includes(name)), false);
+
+  const deletePreview = await invoke(app, 'GET', '/api/servers/:serverId/database-credentials/:credentialId/delete-preview', {
+    params: { serverId, credentialId },
+  });
+  assert.equal(deletePreview.status, 200);
+  assert.ok(calls.some(([name]) => name === 'previewDelete'));
 });

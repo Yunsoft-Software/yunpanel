@@ -1,3 +1,4 @@
+import { isInfrastructureDatabase } from '@yunpanel/shared';
 import { createDatabaseMetadataMutation } from './database-binding-http.js';
 import { databaseCredentialRegistryInternals } from './database-credential-registry.js';
 import { requirePanelRouteAccess } from '../http/panel-http-guard.js';
@@ -90,7 +91,17 @@ export function mountDatabaseCredentialRoutes(app, {
     return Object.freeze({ server: current, binding: value });
   }
 
-  async function credential(serverId, credentialId) {
+  function refuseInfrastructure(databaseName) {
+    if (isInfrastructureDatabase(databaseName)) {
+      throw new DatabaseCredentialHttpError(
+        'database_infrastructure_credential_forbidden',
+        'Infrastructure databases cannot get Website credentials; only deletion is allowed',
+        403,
+      );
+    }
+  }
+
+  async function credential(serverId, credentialId, { allowInfrastructure = false } = {}) {
     const current = await server(serverId);
     const value = await databaseCredentialRegistry.getCredential(credentialId);
     if (!value || value.serverId !== current.id) {
@@ -100,6 +111,7 @@ export function mountDatabaseCredentialRoutes(app, {
     if (!currentBinding || currentBinding.serverId !== current.id) {
       throw new DatabaseCredentialHttpError('database_credential_binding_drift', 'Database credential binding is unavailable', 409);
     }
+    if (!allowInfrastructure) refuseInfrastructure(currentBinding.databaseName);
     return Object.freeze({ server: current, credential: value, binding: currentBinding });
   }
 
@@ -155,8 +167,11 @@ export function mountDatabaseCredentialRoutes(app, {
   app.post('/api/servers/:serverId/database-bindings/:bindingId/credential', requirePanelRouteAccess, asyncRoute(async (request, response) => {
     emptyQuery(request.query);
     const body = exactBody(request.body, CREATE_FIELDS, 'database_credential_create_input_invalid');
-    const created = await mutateDesiredState(request, () => binding(request.params.serverId, request.params.bindingId),
-      ({ binding: current }) => databaseCredentialRegistry.createCredential({
+    const created = await mutateDesiredState(request, async () => {
+      const state = await binding(request.params.serverId, request.params.bindingId);
+      refuseInfrastructure(state.binding.databaseName);
+      return state;
+    }, ({ binding: current }) => databaseCredentialRegistry.createCredential({
         databaseBindingId: current.id,
         privileges: body.privileges,
         confirmation: body.confirmation,
@@ -216,13 +231,13 @@ export function mountDatabaseCredentialRoutes(app, {
 
   app.get('/api/servers/:serverId/database-credentials/:credentialId/delete-preview', requirePanelRouteAccess, asyncRoute(async (request, response) => {
     emptyQuery(request.query);
-    await credential(request.params.serverId, request.params.credentialId);
+    await credential(request.params.serverId, request.params.credentialId, { allowInfrastructure: true });
     return response.json({ data: await databaseCredentialApplyService.previewDelete(request.params.credentialId) });
   }));
 
   app.post('/api/servers/:serverId/database-credentials/:credentialId/delete', requirePanelRouteAccess, asyncRoute(async (request, response) => {
     emptyQuery(request.query);
-    const state = await credential(request.params.serverId, request.params.credentialId);
+    const state = await credential(request.params.serverId, request.params.credentialId, { allowInfrastructure: true });
     const body = exactBody(request.body, APPLY_FIELDS, 'database_credential_delete_input_invalid');
     const authorization = request.auth?.user ? {
       actorId: request.auth.user.id,
@@ -243,7 +258,7 @@ export function mountDatabaseCredentialRoutes(app, {
     emptyQuery(request.query);
     const body = exactBody(request.body, FINALIZE_FIELDS, 'database_credential_finalize_input_invalid');
     const result = await mutateDesiredState(request, async () => {
-      const state = await credential(request.params.serverId, request.params.credentialId);
+      const state = await credential(request.params.serverId, request.params.credentialId, { allowInfrastructure: true });
       if (!Number.isSafeInteger(body.expectedRevision) || body.expectedRevision < 1
         || state.credential.revision !== body.expectedRevision) {
         throw new DatabaseCredentialHttpError('database_credential_revision_conflict', 'Database credential changed; refresh and retry', 409);

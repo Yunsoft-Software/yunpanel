@@ -12,12 +12,12 @@ const credentialId = '32345678-1234-4234-8234-123456789012';
 const websiteId = '42345678-1234-4234-8234-123456789012';
 const applicationId = '52345678-1234-4234-8234-123456789012';
 
-function fixture({ activeJobs = [] } = {}) {
+function fixture({ activeJobs = [], fixtureDatabaseName = 'app_main' } = {}) {
   const enqueued = [];
   const binding = {
     id: bindingId,
     serverId,
-    databaseName: 'app_main',
+    databaseName: fixtureDatabaseName,
     websiteId,
     applicationId,
     unixUser: 'yunapp-abcdef123456',
@@ -27,7 +27,7 @@ function fixture({ activeJobs = [] } = {}) {
     id: credentialId,
     databaseBindingId: bindingId,
     serverId,
-    databaseName: 'app_main',
+    databaseName: fixtureDatabaseName,
     websiteId,
     applicationId,
     siteUnixUser: 'yunapp-abcdef123456',
@@ -123,4 +123,12 @@ test('stale preview or concurrent database work blocks queueing', async () => {
     (error) => error instanceof DatabaseCredentialApplyError && error.code === 'database_job_conflict',
   );
   assert.equal(blocked.enqueued.length, 0);
+});
+
+test('T974: grants are never applied on an infrastructure database, revoking them stays possible', async () => {
+  const state = fixture({ fixtureDatabaseName: 'phpmyadmin' });
+  await assert.rejects(state.service.previewApply(credentialId),
+    (error) => error.code === 'database_infrastructure_credential_forbidden' && error.status === 403);
+  const preview = await state.service.previewDelete(credentialId);
+  assert.equal(preview.databaseName, 'phpmyadmin');
 });

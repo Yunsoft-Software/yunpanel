@@ -189,3 +189,9 @@ test('post-mutation grant mismatch restores previous account snapshot and marker
   assert.equal(state.marker().credentialRevision, 2);
   assert.equal(state.marker().desiredStateSha256, 'b'.repeat(64));
 });
+
+test('T974: an apply bundle for an infrastructure database is rejected before any SQL', async () => {
+  const state = fakeRuntime();
+  await assert.rejects(state.manager.applyCredential(applyBundle({ databaseName: 'phpmyadmin' })),
+    (error) => error instanceof DatabaseCredentialManagerError && error.code === 'database_credential_bundle_invalid');
+});
