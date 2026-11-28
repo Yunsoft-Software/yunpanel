@@ -113,15 +113,15 @@ export function websiteCount(resource) {
 const DAILY_SITE_TASKS = Object.freeze([
   Object.freeze({
     tab: 'backup',
-    label: 'Yedekleme ve Geri Yükleme',
+    label: 'Yedekleme ve geri yükleme',
     icon: 'archive',
     globalRoute: '/backup',
-    globalLabel: 'Yedekleme ve Geri Yükleme',
+    globalLabel: 'Yedekleme ve geri yükleme',
     keywords: ['yedek', 'yedekleme', 'backup', 'backups', 'geri yükleme', 'geri yukleme', 'restore'],
   }),
   Object.freeze({
     tab: 'files',
-    label: 'Dosya Yöneticisi',
+    label: 'Dosyalar',
     icon: 'folder',
     globalRoute: '/files',
     globalLabel: 'Dosyalar',
@@ -129,10 +129,10 @@ const DAILY_SITE_TASKS = Object.freeze([
   }),
   Object.freeze({
     tab: 'ssl',
-    label: 'SSL/TLS Sertifikaları',
+    label: 'SSL/TLS sertifikaları',
     icon: 'shield',
     globalRoute: '/ssl',
-    globalLabel: 'SSL/TLS Sertifikaları',
+    globalLabel: 'SSL/TLS sertifikaları',
     keywords: ['ssl', 'tls', 'sertifika', 'https', 'certificate'],
   }),
   Object.freeze({
@@ -177,15 +177,15 @@ const DAILY_SITE_TASKS = Object.freeze([
   }),
   Object.freeze({
     tab: 'cron',
-    label: 'Zamanlanmış Görevler',
+    label: 'Zamanlanmış görevler',
     icon: 'clock',
     globalRoute: '/cron',
-    globalLabel: 'Zamanlanmış Görevler',
+    globalLabel: 'Zamanlanmış görevler',
     keywords: ['cron', 'zamanlanmış', 'zamanlanmis', 'görev', 'gorev'],
   }),
   Object.freeze({
     tab: 'resources',
-    label: 'Site Kaynakları',
+    label: 'Site kaynakları',
     icon: 'box',
     globalRoute: null,
     globalLabel: null,
@@ -319,4 +319,59 @@ export function groupSiteTabs(tabs = []) {
   const extra = tabs.filter((tab) => !known.has(tabKey(tab)));
   if (extra.length) groups.push({ id: 'extensions', label: 'Ek Araçlar', icon: 'box', keys: extra.map((tab) => tabKey(tab)), tabs: extra });
   return groups;
+}
+
+// Site page navigation: a few always-visible task tabs, everything else in one "Diğer araçlar" menu.
+// Only tabs the page already allows are placed; nothing is invented or hidden.
+export const SITE_PRIMARY_TABS = Object.freeze([
+  Object.freeze({ id: 'overview', label: 'Genel bakış', keys: Object.freeze(['overview']) }),
+  Object.freeze({ id: 'files', label: 'Dosyalar', keys: Object.freeze(['files']) }),
+  Object.freeze({ id: 'databases', label: 'Veritabanları', keys: Object.freeze(['databases']) }),
+  Object.freeze({ id: 'domains', label: 'Alan adları ve SSL', keys: Object.freeze(['domains', 'ssl']) }),
+  Object.freeze({ id: 'mail', label: 'E-posta', keys: Object.freeze(['mail']) }),
+  Object.freeze({ id: 'backup', label: 'Yedekleme', keys: Object.freeze(['backup']) }),
+]);
+export const SITE_MORE_LABEL = 'Diğer araçlar';
+const SITE_MORE_GROUPS = Object.freeze([
+  Object.freeze({ id: 'hosting', label: 'Barındırma', keys: Object.freeze(['hosting', 'php', 'node', 'deploy', 'wordpress', 'dns']) }),
+  Object.freeze({ id: 'monitoring', label: 'İzleme', keys: Object.freeze(['logs', 'analytics', 'resources']) }),
+  Object.freeze({ id: 'access', label: 'Erişim ve otomasyon', keys: Object.freeze(['access', 'terminal', 'cron']) }),
+  Object.freeze({ id: 'site', label: 'Site', keys: Object.freeze(['settings']) }),
+]);
+const siteTabLabel = (tab) => (Array.isArray(tab) ? tab[1] : (tab?.label ?? tab?.title ?? tabKey(tab)));
+
+export function siteNavigationModel(tabs = [], activeKey = null) {
+  const list = Array.isArray(tabs) ? tabs : [];
+  const byKey = new Map(list.map((tab) => [tabKey(tab), tab]));
+  const item = (key) => ({ key, label: siteTabLabel(byKey.get(key)), active: key === activeKey });
+  const placed = new Set();
+  const primary = SITE_PRIMARY_TABS.map((entry) => {
+    const items = entry.keys.filter((key) => byKey.has(key)).map(item);
+    if (!items.length) return null;
+    items.forEach(({ key }) => placed.add(key));
+    // A combined entry with only one available tool shows that tool's own name.
+    const label = items.length === 1 && entry.keys.length > 1 ? items[0].label : entry.label;
+    return { id: entry.id, label, key: items[0].key, items, active: items.some((tab) => tab.active) };
+  }).filter(Boolean);
+  const more = SITE_MORE_GROUPS.map((group) => ({
+    id: group.id,
+    label: group.label,
+    items: group.keys.filter((key) => byKey.has(key) && !placed.has(key)).map(item),
+  })).filter((group) => group.items.length);
+  more.forEach((group) => group.items.forEach(({ key }) => placed.add(key)));
+  const extra = list.map(tabKey).filter((key) => !placed.has(key));
+  if (extra.length) {
+    more.push({ id: 'extensions', label: 'Ek araçlar', items: extra.map(item) });
+    extra.forEach((key) => placed.add(key));
+  }
+  const moreItems = more.flatMap((group) => group.items);
+  const activePrimary = primary.find((entry) => entry.active) ?? null;
+  return {
+    primary,
+    more,
+    moreItems,
+    moreActive: moreItems.find((tab) => tab.active) ?? null,
+    subTabs: activePrimary && activePrimary.items.length > 1 ? activePrimary : null,
+    keys: [...placed],
+  };
 }

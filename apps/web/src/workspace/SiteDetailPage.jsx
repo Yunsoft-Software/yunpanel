@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useWorkspace } from './WorkspaceContext.jsx';
 import { Badge, Button, CollectionNotice, EmptyState, ErrorNotice, Icon, KeyValues, LinkButton, PageHeading, Section } from './PanelKit.jsx';
-import { SITE_TABS, certificateState, externalSiteUrl, matchingApplications, normalizeSiteTab, parentTrail, safeReturnHref, selectedApplication, siteHref, siteJobs, formatDate, domainTargetLabel } from './site-model.js';
+import { SITE_TABS, certificateState, siteQuickLinks, externalSiteUrl, matchingApplications, normalizeSiteTab, parentTrail, safeReturnHref, selectedApplication, siteHref, siteJobs, formatDate, domainTargetLabel } from './site-model.js';
 import { ApplicationOperations, SslOperations } from './SiteOperations.jsx';
 import DomainOperations from './DomainOperations.jsx';
 import DomainHostingPanel from './DomainHostingPanel.jsx';
@@ -25,6 +25,7 @@ import ProvisioningRecoveryPanel from './ProvisioningRecoveryPanel.jsx';
 import SiteCopyDialog, { siteCopyRequest } from './StaticSiteCopyDialog.jsx';
 import SiteNavigation from './ui/SiteNavigation.jsx';
 import { panelRequest } from '../api.js';
+import './ui/site-overview.css';
 
 function LegacyWebsiteRepair({ domain, canManage, onChanged }) {
   const [busy, setBusy] = useState(false);
@@ -60,6 +61,31 @@ function LegacyWebsiteRepair({ domain, canManage, onChanged }) {
     finally { setBusy(false); }
   }
   return <Section title="Site bağlantısı gerekli"><div className="ws-section-body"><ErrorNotice error={error} /><p className="ws-muted">Dosya ve terminal erişimini açmak için bu eski alan adı kaydını yerel uygulamasıyla bağlayın.</p>{canManage && <Button variant="primary" disabled={busy} onClick={repair}>{busy ? 'Site bağlantısı hazırlanıyor…' : 'Site kaydını oluştur ve bağla'}</Button>}</div></Section>;
+}
+function SummaryItem({ label, value, detail, state, link, metric }) {
+  return <div className="ws-site-summary-item" data-site-summary={metric}>
+    <dt>{label}</dt>
+    <dd>
+      <span className="ws-site-summary-value">{state ? <Badge state={state}>{value}</Badge> : value}</span>
+      {detail && <small>{detail}</small>}
+      {link && <Link className="ws-site-summary-link" to={link.to}>{link.label}</Link>}
+    </dd>
+  </div>;
+}
+// Disk and traffic are measured on demand (du under the site user) on the resources tab; the overview only links there.
+function SiteStatusSummary({ domain, ssl, runtime, runtimeTool, application, tool }) {
+  const resources = tool('resources');
+  const sslValue = Number.isFinite(ssl.days) && ssl.days > 0 ? `${ssl.days} gün kaldı` : ssl.label;
+  return <section className="ws-section ws-site-summary" aria-labelledby="site-summary-title" data-site-status-summary="true">
+    <header className="ws-section-heading"><div><h2 id="site-summary-title">Site durumu</h2></div></header>
+    <dl className="ws-site-summary-grid">
+      <SummaryItem metric="publish" label="Yayın durumu" value={<Badge state={domain.state} />} detail={`Son yayın: ${formatDate(domain.lastAppliedAt)}`} />
+      <SummaryItem metric="ssl" label="SSL sertifikası" value={sslValue} state={ssl.badgeState}
+        detail={ssl.expiryLabel ? `Bitiş: ${ssl.expiryLabel}` : null} link={tool('ssl')} />
+      <SummaryItem metric="runtime" label="Çalışma ortamı" value={runtime} detail={application?.name ?? null} link={tool(runtimeTool)} />
+      {resources && <SummaryItem metric="resources" label="Disk ve trafik" value={<Link className="ws-site-summary-link" to={resources.to}>Kaynak kullanımını gör</Link>} />}
+    </dl>
+  </section>;
 }
 export default function SiteDetailPage() {
   const { websiteId, tab = 'overview' } = useParams();
@@ -125,69 +151,13 @@ function SiteWorkspace({ websiteId, tab }) {
   const runtimeType = website?.runtimeType ?? application?.type;
   const isCustomRuntime = ['python', 'docker'].includes(runtimeType);
   const runtimeLabel = runtimeType === 'node' ? `Node.js ${application?.runtime?.nodeMajor ?? ''}` : ({ php: 'PHP-FPM', python: 'Python', static: 'Statik site', docker: 'Docker / Proxy' }[runtimeType] ?? 'Yerel proxy');
-  const shortcuts = [
-    ['files', 'Dosya Yöneticisi', 'folder'], ['databases', 'Veritabanları', 'database'],
-    ['resources', 'Site Kaynakları', 'box'],
-    ['hosting', 'Web Sunucusu & Nginx', 'settings'], ['domains', 'Alan Adları & Yönlendirme', 'globe'],
-    ['ssl', 'SSL/TLS Sertifikaları', 'shield'],
-    ['php', 'PHP Ayarları', 'code'], ['wordpress', 'WordPress', 'code'],
-    ['node', application?.type === 'node' ? 'Node.js' : application?.type === 'php' ? 'PHP / WordPress' : application?.type === 'python' ? 'Python' : (application?.type === 'docker' || website?.runtimeType === 'docker') ? 'Docker' : 'Uygulama', 'code'],
-    ['deploy', 'Git / Yayınlama', 'git'], ['logs', 'Günlükler', 'file'], ['analytics', 'İstatistikler', 'dashboard'],
-    ['dns', 'DNS', 'globe'], ['mail', 'E-posta', 'mail'], ['cron', 'Zamanlanmış Görevler', 'clock'], ['backup', 'Yedekleme ve Geri Yükleme', 'archive'],
-    ['access', 'Erişim Hesapları', 'shield'],
-  ].filter(([key]) => tabs.some(([tabKey]) => key === tabKey));
-  const hostingTools = ['hosting', 'dns', 'domains', 'access', 'terminal', 'cron'];
-  const toolSubtitles = {
-    files: 'Dizinler ve kod editörü',
-    databases: 'MariaDB & phpMyAdmin',
-    resources: 'Disk kullanımı, veritabanı sayısı ve limitler',
-    hosting: 'Nginx, CORS, önbellek ve proxy kuralları',
-    domains: 'Alt alan adları, alias ve yayına alma',
-    ssl: 'Let’s Encrypt & HTTPS',
-    php: 'PHP-FPM sürüm ve limitler',
-    wordpress: 'WP-CLI ve kurulum',
-    node: 'Çalışma zamanı ve port',
-    deploy: 'Git deposu ve yayınlama',
-    logs: 'Nginx erişim ve hata kayıtları',
-    analytics: 'Ziyaretçi ve trafik analizi',
-    dns: 'A, CNAME, MX ve TXT kayıtları',
-    mail: 'E-posta hesapları ve DKIM',
-    cron: 'Periyodik görev zamanlayıcı',
-    backup: 'Site arşivi ve geri yükleme',
-    access: 'SFTP, SSH ve sistem erişimi',
-  };
-  const toolCategories = [
-    ['Sık kullanılan araçlar', ['files', 'databases', 'resources', 'ssl', 'mail', 'backup', 'wordpress']],
-    ['Geliştirici ve sunucu araçları', ['hosting', 'domains', 'dns', 'php', 'node', 'deploy', 'logs', 'analytics', 'cron', 'access']],
-  ];
-  const toolLinks = (items) => (
-    <div className="yp-plesk-tool-groups" data-hosting-tools={hostingTools.length}>
-      {toolCategories.map(([groupTitle, groupKeys]) => {
-        const groupItems = groupKeys.map((key) => items.find(([itemKey]) => itemKey === key)).filter(Boolean);
-        if (!groupItems.length) return null;
-        return (
-          <div className="yp-plesk-tool-group" key={groupTitle}>
-            <h3 className="yp-plesk-tool-group-title">{groupTitle}</h3>
-            <div className="ws-console-quicklinks">
-              {groupItems.map(([key, label, icon]) => (
-                <Link className="ws-console-quicklink" key={key} to={`${siteHref(domain.id, key)}${query}`}>
-                  <span className="yp-plesk-tool-icon"><Icon name={icon} size={18} /></span>
-                  <span className="yp-plesk-tool-copy">
-                    <strong>{label}</strong>
-                    {toolSubtitles[key] && <small>{toolSubtitles[key]}</small>}
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
+  const phpVersion = website?.phpConfig?.phpVersion;
+  const runtimeSummary = runtimeType === 'php' && phpVersion ? `PHP ${phpVersion}` : runtimeLabel;
+  const quickLinks = siteQuickLinks(tabs);
   return <>
     <nav className="ws-breadcrumb" aria-label="Site konumu"><Link to={returnTo}>{isReseller ? 'Sitelerim' : 'Web Siteleri'}</Link>{parentTrail(domain, domains.items).map((parent) => <Fragment key={parent.id}><span aria-hidden="true">/</span><Link to={siteHref(parent.id)}>{parent.primaryDomain}</Link></Fragment>)}<span aria-hidden="true">/</span><span>{domain.primaryDomain}</span></nav>
     <PageHeading title={domain.primaryDomain} description={`${domain.parentDomainId ? 'Alt alan adı' : 'Web sitesi'} · ${server?.displayName ?? server?.name ?? server?.hostname ?? 'Sunucu bilgisi bekleniyor'}`} actions={<>{url && <a href={url} target="_blank" rel="noopener noreferrer" className="ws-button ws-icon-btn" aria-label="Siteyi aç" title="Siteyi yeni sekmede aç"><Icon name="external" size={15} /></a>}{copySite && <SiteCopyDialog key={`${website.id}:${application.id}:${website.runtimeType}`} website={website} />}{isOwner && <LinkButton to={`/websites/new?parent=${encodeURIComponent(domain.id)}`} icon="plus" aria-label="Alt alan adı ekle">Alt alan adı</LinkButton>}<Button className="ws-icon-btn" onClick={refreshAll} icon="refresh" aria-label="Yenile" title="Yenile" /></>} />
-    <div className="ws-site-meta"><Badge state={domain.state} /><Badge state={ssl.state}>{ssl.label}</Badge><span>{runtimeLabel}</span></div>
+    <div className="ws-site-meta"><Badge state={domain.state} /><span className="ws-site-ssl-badge" title={ssl.title} data-ssl-tone={ssl.tone}><Badge state={ssl.badgeState}>{ssl.badgeLabel}</Badge></span><span>{runtimeLabel}</span></div>
     <SiteNavigation tabs={tabs} activeTab={tab} domainId={domain.id} query={query} />
     <CollectionNotice resource={domains} label="Alan adı verisi" />
     <CollectionNotice resource={websites} label="Site kaydı" />
@@ -221,9 +191,20 @@ function SiteWorkspace({ websiteId, tab }) {
           <LinkButton variant="primary" to={siteHref(domain.id, 'domains')} icon="arrow">Yayına al / İncele</LinkButton>
         </div>
       )}
-      <Section title="Site araçları">{toolLinks(shortcuts)}</Section>
+      <SiteStatusSummary domain={domain} ssl={ssl} runtime={runtimeSummary} application={application}
+        runtimeTool={runtimeType === 'php' ? 'php' : 'node'} tool={(key) => {
+          const match = tabs.find(([tabKey]) => tabKey === key);
+          return match ? { to: `${siteHref(domain.id, key)}${query}`, label: match[1] } : null;
+        }} />
+      {quickLinks.length > 0 && <Section title="Hızlı erişim" className="ws-site-quick-section">
+        <div className="ws-site-quick-links" data-site-quick-links={quickLinks.length}>
+          {quickLinks.map(([key, label, icon]) => <Link className="ws-site-quick-link" key={key} to={`${siteHref(domain.id, key)}${query}`}>
+            <Icon name={icon} size={16} /><span>{label}</span>
+          </Link>)}
+        </div>
+      </Section>}
       <div className="ws-equal-columns" style={{ marginBottom: '16px' }}>
-        <Section title="Yayın bilgileri" actions={<Link to={siteHref(domain.id, 'hosting')}>Barındırma ve DNS</Link>}>
+        <Section title="Yayın bilgileri" actions={<Link to={siteHref(domain.id, 'hosting')}>Barındırma ayarları</Link>}>
           <KeyValues items={[
             ['Alan adı', domain.primaryDomain],
             ['Uygulama türü', runtimeLabel],
@@ -231,12 +212,12 @@ function SiteWorkspace({ websiteId, tab }) {
             ['Son yayın', formatDate(domain.lastAppliedAt)],
           ]} />
         </Section>
-        <Section title="Yayın ve uygulama ayrıntıları" actions={application ? <Link to={siteHref(domain.id, 'node')}>Uygulama yönetimi</Link> : <Link to={siteHref(domain.id, 'ssl')}>SSL yönetimi</Link>}>
+        <Section title="Yayın ve uygulama ayrıntıları" actions={application ? <Link to={siteHref(domain.id, 'node')}>Uygulama yönetimi</Link> : <Link to={siteHref(domain.id, 'ssl')}>SSL/TLS sertifikaları</Link>}>
           <KeyValues items={[
             ['Yayın hedefi', domainTargetLabel(domain)],
             ['Uygulama', application?.name ?? (matches.length > 1 ? 'Uygulama bölümünden hedef seçin' : 'Bağlı uygulama yok')],
             ['Sistem kullanıcısı', website?.unixUser ?? '—'],
-            ['SSL Durumu', ssl.label],
+            ['SSL durumu', ssl.label],
           ]} />
         </Section>
       </div>

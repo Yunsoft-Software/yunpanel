@@ -28,7 +28,11 @@ test('global Files entry remains present for owner and site manager', () => {
 test('site route exposes cron links and preserves the actual File Manager mount', async () => {
   const text = await source('SiteDetailPage.jsx');
   assert.match(text, /tab === 'cron' && <SiteCronPanel domainId=\{domain.id\}/);
-  assert.equal((text.match(/\['cron', 'Zamanlanmış Görevler', 'clock'\]/g) ?? []).length, 1);
+  // Cron has exactly one site tool entry, reachable once from the site navigation (Diğer araçlar menu).
+  const { SITE_TABS: tabs } = await import('../src/workspace/site-model.js');
+  const { siteNavigationModel } = await import('../src/workspace/ui/ux-model.js');
+  assert.deepEqual(tabs.filter(([key]) => key === 'cron'), [['cron', 'Zamanlanmış görevler']]);
+  assert.equal(siteNavigationModel(tabs, 'overview').moreItems.filter((item) => item.key === 'cron').length, 1);
   assert.match(text, /tab === 'files' && <SiteFilesPanel domainId=\{domain.id\}/);
   assert.match(text, /if \(key === 'cron'\) return canManage/);
 });

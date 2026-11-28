@@ -225,33 +225,19 @@ test('DomainHostingPanel sub-path reverse proxy builder generates valid Nginx lo
   assert.ok(builderHtml.includes('127.0.0.1:13000'));
 });
 
-test('SiteDetailPage surfaces "Web Sunucusu & Nginx" (hosting) and "Alan Adları & Yönlendirme" (domains) in overview tool cards', async () => {
+test('SiteDetailPage keeps Barındırma ayarları (hosting) and Alan adları ve yönlendirme (domains) one click away with tab names', async () => {
   const siteDetailSource = await readSrc('workspace/SiteDetailPage.jsx');
-
-  assert.match(
-    siteDetailSource,
-    /\['hosting',\s*'Web Sunucusu & Nginx',\s*'settings'\]/,
-    'SiteDetailPage shortcuts must include Web Sunucusu & Nginx',
-  );
-  assert.match(
-    siteDetailSource,
-    /\['domains',\s*'Alan Adları & Yönlendirme',\s*'globe'\]/,
-    'SiteDetailPage shortcuts must include Alan Adları & Yönlendirme',
-  );
-  assert.match(
-    siteDetailSource,
-    /hosting:\s*'Nginx, CORS, önbellek ve proxy kuralları'/,
-  );
-  assert.match(
-    siteDetailSource,
-    /domains:\s*'Alt alan adları, alias ve yayına alma'/,
-  );
-  assert.match(
-    siteDetailSource,
-    /\['Sık kullanılan araçlar',\s*\['files',\s*'databases',\s*'resources',\s*'ssl',\s*'mail',\s*'backup',\s*'wordpress'\]\]/,
-  );
-  assert.match(
-    siteDetailSource,
-    /\['Geliştirici ve sunucu araçları',\s*\['hosting',\s*'domains',\s*'dns'/,
-  );
+  const { SITE_TABS, siteQuickLinks } = await import('../src/workspace/site-model.js');
+  const { siteNavigationModel } = await import('../src/workspace/ui/ux-model.js');
+  const labels = Object.fromEntries(SITE_TABS);
+  assert.equal(labels.hosting, 'Barındırma ayarları');
+  assert.equal(labels.domains, 'Alan adları ve yönlendirme');
+  // Hosting: Diğer araçlar menu and an overview quick link; domains: the primary "Alan adları ve SSL" tab.
+  const model = siteNavigationModel(SITE_TABS, 'overview');
+  assert.deepEqual(model.moreItems.filter((item) => item.key === 'hosting').map((item) => item.label), ['Barındırma ayarları']);
+  assert.deepEqual(model.primary.find((entry) => entry.id === 'domains').items.map((item) => [item.key, item.label]),
+    [['domains', 'Alan adları ve yönlendirme'], ['ssl', 'SSL/TLS sertifikaları']]);
+  assert.ok(siteQuickLinks(SITE_TABS).some(([key, label]) => key === 'hosting' && label === 'Barındırma ayarları'));
+  assert.match(siteDetailSource, /const quickLinks = siteQuickLinks\(tabs\);/);
+  assert.doesNotMatch(siteDetailSource, /Web Sunucusu & Nginx|Alan Adları & Yönlendirme/);
 });

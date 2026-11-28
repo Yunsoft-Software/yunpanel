@@ -160,19 +160,27 @@ test.describe('UX-01 Plesk görev yerleşimi ve tüm rollerin doğru menüsü', 
     await overviewLink.click();
     await page.waitForURL(new RegExp(`/websites/${resolvedDomainId}`), { timeout: 15000 });
 
-    // 3 Plesk görev grubu: Site, Barındırma ve DNS, E-posta (3 araç grubu ve ilgili sekmeler)
-    const siteNav = page.locator('.ws-plesk-site-navigation');
+    // Site sekmeleri: en çok 7 ana sekme + kalan araçlar için tek "Diğer araçlar" menüsü
+    const siteNav = page.getByRole('navigation', { name: 'Site araçları', exact: true });
     await expect(siteNav).toBeVisible({ timeout: 15000 });
-    await expect(siteNav.locator('.ws-site-tool-group')).toHaveCount(3);
-    // Mobil ve masaüstü bağlantıları ayrı; masaüstü görev grupları görünür.
-    const desktopSiteNav = siteNav.locator('.ws-site-tool-desktop');
-    await expect(desktopSiteNav.locator('a[href$="/overview"]')).toBeVisible();
-    await expect(desktopSiteNav.locator('a[href$="/hosting"]')).toBeVisible();
-    await expect(desktopSiteNav.locator('a[href$="/mail"]')).toBeVisible();
+    const primaryTabs = siteNav.locator('.ws-site-nav-tab');
+    expect(await primaryTabs.count()).toBeLessThanOrEqual(7);
+    await expect(siteNav.locator('a[href$="/overview"]')).toBeVisible();
+    await expect(siteNav.locator('a[href$="/mail"]')).toBeVisible();
+    // Barındırma ayarları menüde: menüyü aç, öğeyi gör, Escape ile kapat.
+    const moreButton = siteNav.getByRole('button', { name: /^Diğer araçlar/ });
+    await moreButton.click();
+    const moreMenu = page.getByRole('menu', { name: 'Diğer araçlar' });
+    await expect(moreMenu.locator('a[href$="/hosting"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(moreMenu).toBeHidden();
 
-    // Genel bakış bölümleri: Site araçları ve Yayın bilgileri
-    await expect(page.locator('section.ws-section h2', { hasText: 'Site araçları' })).toBeVisible();
+    // Genel bakış bölümleri: önce site durumu, sonra hızlı erişim ve yayın bilgileri
+    await expect(page.locator('section.ws-section h2', { hasText: 'Site durumu' })).toBeVisible();
+    await expect(page.locator('section.ws-section h2', { hasText: 'Hızlı erişim' })).toBeVisible();
     await expect(page.locator('section.ws-section h2', { hasText: 'Yayın bilgileri' })).toBeVisible();
+    expect((await page.locator('[data-site-status-summary="true"]').boundingBox()).y)
+      .toBeLessThan((await page.locator('.ws-site-quick-links').boundingBox()).y);
 
     // 4. Global araç yönlendirmesi: ?site=<domainId> ile doğrudan analytics sekmesine geçiş
     await page.goto(`/statistics?site=${resolvedDomainId}`);
@@ -418,9 +426,12 @@ test.describe('UX-01 Plesk görev yerleşimi ve tüm rollerin doğru menüsü', 
     }
 
     await page.goto(`/websites/${resolvedDomainId}/overview`);
-    await expect(page.locator('.ws-plesk-site-navigation')).toBeVisible({ timeout: 15000 });
+    const mobileNav = page.getByRole('navigation', { name: 'Site araçları', exact: true });
+    await expect(mobileNav).toBeVisible({ timeout: 15000 });
 
-    // docs/ui-plan.md §1 gereği mobilde .ws-site-tool-select seçicisi görünür olmalıdır.
-    await expect(page.locator('.ws-site-tool-select')).toBeVisible({ timeout: 4000 });
+    // Mobilde sekmeler tek satırda kalır ve "Diğer araçlar" menü düğmesi görünür; sayfa yatay taşmaz.
+    await expect(mobileNav.getByRole('button', { name: /^Diğer araçlar/ })).toBeVisible({ timeout: 4000 });
+    expect((await mobileNav.boundingBox()).height).toBeLessThan(60);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   });
 });

@@ -62,7 +62,9 @@ test.describe('DNS-03 Master/secondary, DNS aç/kapat ve harici DNS davranışı
 
     // 2. webrich.news DNS sekmesine git
     await page.goto(`/websites/${encodeURIComponent(domainId)}/overview`);
-    const dnsTab = page.locator('nav[aria-label="Site araçları"] a:has-text("DNS"), a[href$="/dns"]').first();
+    // DNS sits in the site page's "Diğer araçlar" menu.
+    await page.getByRole('navigation', { name: 'Site araçları', exact: true }).getByRole('button', { name: /^Diğer araçlar/ }).click({ timeout: 15000 });
+    const dnsTab = page.getByRole('menu', { name: 'Diğer araçlar' }).getByRole('menuitem', { name: 'DNS', exact: true });
     await expect(dnsTab).toBeVisible({ timeout: 15000 });
     await dnsTab.click();
 
@@ -124,7 +126,9 @@ test.describe('DNS-03 Master/secondary, DNS aç/kapat ve harici DNS davranışı
       subdomainId = childDomain.id;
       // Alt alan adının DNS sayfasına git
       await page.goto(`/websites/${encodeURIComponent(childDomain.id)}/overview`);
-      const dnsTab = page.locator('nav[aria-label="Site araçları"] a:has-text("DNS"), a[href$="/dns"]').first();
+      // DNS sits in the site page's "Diğer araçlar" menu.
+      await page.getByRole('navigation', { name: 'Site araçları', exact: true }).getByRole('button', { name: /^Diğer araçlar/ }).click({ timeout: 15000 });
+      const dnsTab = page.getByRole('menu', { name: 'Diğer araçlar' }).getByRole('menuitem', { name: 'DNS', exact: true });
       await expect(dnsTab).toBeVisible({ timeout: 15000 });
       await dnsTab.click();
 
@@ -176,7 +180,9 @@ test.describe('DNS-03 Master/secondary, DNS aç/kapat ve harici DNS davranışı
 
     // webrich.news DNS sekmesine git
     await page.goto(`/websites/${encodeURIComponent(targetDomainId)}/overview`);
-    const dnsTab = page.locator('nav[aria-label="Site araçları"] a:has-text("DNS"), a[href$="/dns"]').first();
+    // DNS sits in the site page's "Diğer araçlar" menu.
+    await page.getByRole('navigation', { name: 'Site araçları', exact: true }).getByRole('button', { name: /^Diğer araçlar/ }).click({ timeout: 15000 });
+    const dnsTab = page.getByRole('menu', { name: 'Diğer araçlar' }).getByRole('menuitem', { name: 'DNS', exact: true });
     await expect(dnsTab).toBeVisible({ timeout: 15000 });
     await dnsTab.click();
 

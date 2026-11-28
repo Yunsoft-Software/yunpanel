@@ -21,39 +21,36 @@ function owned() {
   if (!domainId) throw new Error('A configured Domain is required to audit site navigation');
   return { domainId, hostname: m.existingPhpDomain };
 }
+const siteNav = page => page.getByRole('navigation', { name: 'Site araçları', exact: true });
+async function openTool(page, name) {
+  const more = siteNav(page).getByRole('button', { name: /^Diğer araçlar/ });
+  if (await more.getAttribute('aria-expanded') !== 'true') await more.click();
+  await page.getByRole('menu', { name: 'Diğer araçlar', exact: true }).getByRole('menuitem', { name, exact: true }).click();
+}
 test('@native-ui mobile keyboard navigation preserves the return filter and asks before discarding an actual hosting draft', async ({ page }) => {
   const target = owned(), returnTo = '/websites?q=tenant'; await page.setViewportSize({ width: 390, height: 1000 });
   await ready(page, '/websites/' + target.domainId + '/hosting?returnTo=' + encodeURIComponent(returnTo));
-  const select = page.getByRole('combobox', { name: 'Site aracı', exact: true });
   const body = page.getByLabel('En büyük yükleme boyutu (MB)', { exact: true }); await body.fill('2');
-  const hasSelect = await select.isVisible().catch(() => false);
-  if (hasSelect) {
-    await select.selectOption('wordpress');
-  } else {
-    await page.getByRole('navigation', { name: 'Site araçları', exact: true }).getByRole('link', { name: 'WordPress', exact: true }).click();
-  }
+  await openTool(page, 'WordPress');
   const dialog = page.getByRole('dialog', { name: 'Kaydedilmemiş değişiklikler var' }); await expect(dialog).toBeVisible();
   await page.keyboard.press('Escape'); await expect(dialog).toBeHidden();
   expect(new URL(page.url()).pathname).toBe('/websites/' + target.domainId + '/hosting'); await expect(body).toHaveValue('2');
-  if (hasSelect) {
-    await select.selectOption('wordpress');
-  } else {
-    await page.getByRole('navigation', { name: 'Site araçları', exact: true }).getByRole('link', { name: 'WordPress', exact: true }).click();
-  }
+  await openTool(page, 'WordPress');
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Değişiklikleri bırak', exact: true }).click();
   await expect(page).toHaveURL(new RegExp('/websites/' + target.domainId + '/wordpress\\?'));
   expect(new URL(page.url()).searchParams.get('returnTo')).toBe(returnTo);
-  if (hasSelect) {
-    await expect(select).toHaveValue('wordpress');
-    await select.press('ArrowUp');
-    await expect(page).toHaveURL(new RegExp('/websites/' + target.domainId + '/php\\?'));
-    expect(new URL(page.url()).searchParams.get('returnTo')).toBe(returnTo);
-  } else {
-    await page.getByRole('navigation', { name: 'Site araçları', exact: true }).getByRole('link', { name: 'PHP Ayarları', exact: true }).click();
-    await expect(page).toHaveURL(new RegExp('/websites/' + target.domainId + '/php\\?'));
-    expect(new URL(page.url()).searchParams.get('returnTo')).toBe(returnTo);
-  }
+  // Keyboard: open the menu with ArrowDown, move with arrows, follow with Enter; Escape closes and returns focus.
+  const more = siteNav(page).getByRole('button', { name: /^Diğer araçlar/ });
+  await more.focus(); await page.keyboard.press('ArrowDown');
+  const menu = page.getByRole('menu', { name: 'Diğer araçlar', exact: true }); await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape'); await expect(menu).toBeHidden(); await expect(more).toBeFocused();
+  await more.focus(); await page.keyboard.press('ArrowDown');
+  const php = menu.getByRole('menuitem', { name: 'PHP ayarları', exact: true });
+  for (let step = 0; step < 20 && !(await php.evaluate(node => node === document.activeElement)); step++) await page.keyboard.press('ArrowDown');
+  await expect(php).toBeFocused(); await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp('/websites/' + target.domainId + '/php\\?'));
+  expect(new URL(page.url()).searchParams.get('returnTo')).toBe(returnTo);
   expect(page.auditTraffic.filter(item => item.method === 'PATCH' || item.path.endsWith('/stage') || item.path.endsWith('/activate'))).toEqual([]);
   expect(page.auditErrors).toEqual([]);
 });
@@ -61,25 +58,20 @@ for (const width of [320, 390, 834, 1440]) {
   test('@native-ui site navigation keeps the actual form reachable and one canonical tool at width ' + width, async ({ page }) => {
     const target = owned(); await page.setViewportSize({ width, height: 1000 });
     await ready(page, '/websites/' + target.domainId + '/hosting');
-    const nav = page.getByRole('navigation', { name: 'Site araçları', exact: true });
-    const select = nav.getByRole('combobox', { name: 'Site aracı', exact: true });
-    const hasSelect = await select.isVisible().catch(() => false);
-    if (width <= 600 && hasSelect) {
-      await expect(select).toBeVisible(); await expect(select).toHaveValue('hosting');
-      await expect(nav.getByRole('link')).toHaveCount(0);
-      const box = await main(page).getByRole('heading', { name: 'Barındırma ayarları', exact: true }).boundingBox();
-      expect(box.y, 'The tool menu must not push the form below the first screen').toBeLessThan(850);
-      await select.selectOption('wordpress'); await expect(page).toHaveURL(new RegExp('/websites/' + target.domainId + '/wordpress$'));
-      await expect(select).toHaveValue('wordpress'); await page.reload(); await expect(select).toHaveValue('wordpress');
-      await select.selectOption('hosting'); await expect(page).toHaveURL(new RegExp('/websites/' + target.domainId + '/hosting$'));
-    } else {
-      if (width > 768) await expect(select).toBeHidden();
-      const hostingLink = nav.getByRole('link', { name: 'Barındırma ayarları', exact: true });
-      await expect(hostingLink).toHaveAttribute('aria-current', 'page');
-      await nav.getByRole('link', { name: 'WordPress', exact: true }).click();
-      await expect(page).toHaveURL(new RegExp('/websites/' + target.domainId + '/wordpress$'));
-      await nav.getByRole('link', { name: 'Barındırma ayarları', exact: true }).click();
-    }
+    const nav = siteNav(page);
+    await expect(nav.locator('.ws-site-nav-tab')).not.toHaveCount(0);
+    expect(await nav.locator('.ws-site-nav-tab').count()).toBeLessThanOrEqual(7);
+    expect((await nav.boundingBox()).height, 'Site navigation stays on one row').toBeLessThan(60);
+    await expect(nav.locator('.ws-site-nav-more[data-active="true"]')).toHaveCount(1);
+    await expect(nav.locator('[aria-current="page"]')).toHaveCount(0);
+    const box = await main(page).getByRole('heading', { name: 'Barındırma ayarları', exact: true }).boundingBox();
+    expect(box.y, 'The tool menu must not push the form below the first screen').toBeLessThan(850);
+    await openTool(page, 'WordPress');
+    await expect(page).toHaveURL(new RegExp('/websites/' + target.domainId + '/wordpress$'));
+    await page.reload();
+    if (width > 768) await expect(nav.locator('.ws-site-nav-more-current')).toHaveText('WordPress'); else await expect(nav.locator('.ws-site-nav-more-current')).toBeHidden();
+    await openTool(page, 'Barındırma ayarları');
+    await expect(page).toHaveURL(new RegExp('/websites/' + target.domainId + '/hosting$'));
     await expect(page.getByLabel('En büyük yükleme boyutu (MB)', { exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     expect(page.auditTraffic.filter(item => item.method === 'PATCH' || item.path.endsWith('/stage') || item.path.endsWith('/activate'))).toEqual([]);

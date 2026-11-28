@@ -22,7 +22,9 @@ test('candidate PHP has actual settings and a single WordPress destination', asy
   await expect(main(page).getByRole('heading', { name: 'PHP Ayarları', exact: true })).toBeVisible();
   await expect(page.getByLabel('Bellek sınırı (MB)')).toBeVisible();
   await expect(page.getByLabel('Çalışma süresi (saniye)')).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Site araçları' }).getByRole('link', { name: 'WordPress', exact: true })).toHaveCount(1);
+  await page.getByRole('navigation', { name: 'Site araçları' }).getByRole('button', { name: /^Diğer araçlar/ }).click();
+  await expect(page.getByRole('menu', { name: 'Diğer araçlar' }).getByRole('menuitem', { name: 'WordPress', exact: true })).toHaveCount(1);
+  await page.keyboard.press('Escape');
   await expect(main(page).getByText('Başlangıç komutu', { exact: true })).toHaveCount(0);
   await expect(main(page).getByText('PHP / WordPress', { exact: true })).toHaveCount(0);
   expect(page.auditErrors).toEqual([]);

@@ -71,7 +71,7 @@ test('primary navigation exposes working modules instead of placeholder destinat
   assert.equal(SITE_TABS.some(([key]) => key === 'backups'), false);
   assert.equal(new Set(SITE_TABS.map(([key]) => key)).size, SITE_TABS.length);
   const tabs = new Map(SITE_TABS);
-  for (const [key, label] of [['cron', 'Zamanlanmış Görevler'], ['backup', 'Yedekleme ve Geri Yükleme'],
+  for (const [key, label] of [['cron', 'Zamanlanmış görevler'], ['backup', 'Yedekleme ve geri yükleme'],
     ['databases', 'Veritabanları'], ['files', 'Dosyalar']]) assert.equal(tabs.get(key), label);
   assert.match(tabs.get('mail'), /^E-posta$/);
 });

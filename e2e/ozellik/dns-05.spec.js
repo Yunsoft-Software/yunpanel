@@ -88,7 +88,9 @@ test.describe('DNS-05 Zone transfer yetkileri ve secondary doğrulama', () => {
 
     // 4. webrich.news DNS sekmesine git
     await page.goto(`/websites/${encodeURIComponent(mainDomainId)}/overview`);
-    const dnsTab = page.locator('nav[aria-label="Site araçları"] a:has-text("DNS"), a[href$="/dns"]').first();
+    // DNS sits in the site page's "Diğer araçlar" menu.
+    await page.getByRole('navigation', { name: 'Site araçları', exact: true }).getByRole('button', { name: /^Diğer araçlar/ }).click({ timeout: 15000 });
+    const dnsTab = page.getByRole('menu', { name: 'Diğer araçlar' }).getByRole('menuitem', { name: 'DNS', exact: true });
     await expect(dnsTab).toBeVisible({ timeout: 15000 });
     await dnsTab.click();
 
@@ -155,7 +157,9 @@ test.describe('DNS-05 Zone transfer yetkileri ve secondary doğrulama', () => {
     // webrich.news DNS sekmesine git
     expect(mainDomainId).toBeTruthy();
     await page.goto(`/websites/${encodeURIComponent(mainDomainId)}/overview`);
-    const dnsTab = page.locator('nav[aria-label="Site araçları"] a:has-text("DNS"), a[href$="/dns"]').first();
+    // DNS sits in the site page's "Diğer araçlar" menu.
+    await page.getByRole('navigation', { name: 'Site araçları', exact: true }).getByRole('button', { name: /^Diğer araçlar/ }).click({ timeout: 15000 });
+    const dnsTab = page.getByRole('menu', { name: 'Diğer araçlar' }).getByRole('menuitem', { name: 'DNS', exact: true });
     await expect(dnsTab).toBeVisible({ timeout: 15000 });
     await dnsTab.click();
 

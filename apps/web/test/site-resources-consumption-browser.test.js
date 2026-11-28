@@ -242,13 +242,16 @@ test('Real Playwright Chromium E2E (Zero Mocks): Site Kaynakları discoverabilit
     await ownerPage.getByRole('link', { name: 'alpha.example.test' }).first().click();
     await ownerPage.waitForURL((url) => url.pathname.startsWith(`/websites/${domainA.id}`), { timeout: 10_000 });
 
-    // Verify Site Kaynakları is visible both in site navigation AND quick tool shortcut cards
-    const navResourceLink = ownerPage.locator('nav[aria-label="Site araçları"] a', { hasText: 'Site Kaynakları' }).first();
+    // Verify Site kaynakları is reachable from the Diğer araçlar menu AND the overview status summary
+    const siteNav = ownerPage.getByRole('navigation', { name: 'Site araçları', exact: true });
+    await siteNav.getByRole('button', { name: /^Diğer araçlar/ }).click();
+    const navResourceLink = ownerPage.getByRole('menu', { name: 'Diğer araçlar' }).getByRole('menuitem', { name: 'Site kaynakları', exact: true });
     await navResourceLink.waitFor({ timeout: 5_000 });
-    const cardResourceLink = ownerPage.locator('.ws-console-quicklinks a', { hasText: 'Site Kaynakları' }).first();
+    await ownerPage.keyboard.press('Escape');
+    const cardResourceLink = ownerPage.locator('[data-site-status-summary="true"]').getByRole('link', { name: 'Kaynak kullanımını gör', exact: true });
     await cardResourceLink.waitFor({ timeout: 5_000 });
 
-    // Click visible Site Kaynakları card (zero manual URL typing)
+    // Click the visible overview resource link (zero manual URL typing)
     await cardResourceLink.click();
     await ownerPage.waitForURL((url) => url.pathname === `/websites/${domainA.id}/resources`, { timeout: 10_000 });
 

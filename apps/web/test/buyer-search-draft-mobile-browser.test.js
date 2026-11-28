@@ -197,9 +197,9 @@ test('Real Playwright Chromium E2E (Zero Mocks): Global Search site tasks, Draft
     await searchInput.waitFor({ timeout: 5_000 });
 
     for (const [keyword, expectedLabel] of [
-      ['yedek', 'draft-site.example.test · Yedekleme ve Geri Yükleme'],
-      ['dosya', 'draft-site.example.test · Dosya Yöneticisi'],
-      ['ssl', 'draft-site.example.test · SSL/TLS Sertifikaları'],
+      ['yedek', 'draft-site.example.test · Yedekleme ve geri yükleme'],
+      ['dosya', 'draft-site.example.test · Dosyalar'],
+      ['ssl', 'draft-site.example.test · SSL/TLS sertifikaları'],
       ['posta', 'draft-site.example.test · E-posta'],
       ['terminal', 'draft-site.example.test · Terminal'],
     ]) {
@@ -213,7 +213,7 @@ test('Real Playwright Chromium E2E (Zero Mocks): Global Search site tasks, Draft
 
     // Navigate directly from Command Palette -> site backup tool
     await searchInput.fill('yedek');
-    await page.getByRole('option', { name: /draft-site\.example\.test · Yedekleme ve Geri Yükleme/ }).click();
+    await page.getByRole('option', { name: /draft-site\.example\.test · Yedekleme ve geri yükleme/ }).click();
     await page.waitForURL((url) => url.pathname === `/websites/${draftDomain.id}/backup`, { timeout: 10_000 });
 
     // --- ITEM 10 & ITEM 8 on SiteDetailPage (no Siteyi aç on draft, no Siteyi sil in non-settings header, top-5 daily tools first) ---
@@ -222,11 +222,15 @@ test('Real Playwright Chromium E2E (Zero Mocks): Global Search site tasks, Draft
     assert.equal(await page.getByRole('link', { name: /Siteyi aç/ }).count(), 0, 'Draft site detail must not show Siteyi aç');
     assert.equal(await page.getByRole('link', { name: 'Siteyi sil' }).count(), 0, 'Siteyi sil must not appear in overview header');
 
-    const groupTitles = (await page.locator('.yp-plesk-tool-group-title').allTextContents()).map((t) => t.trim());
-    assert.deepEqual(groupTitles, ['Sık kullanılan araçlar', 'Geliştirici ve sunucu araçları']);
-    const frequentText = await page.locator('.yp-plesk-tool-group').first().innerText();
-    for (const dailyTool of ['Dosya Yöneticisi', 'Veritabanları', 'SSL/TLS Sertifikaları', 'E-posta', 'Yedekleme ve Geri Yükleme']) {
-      assert.ok(frequentText.includes(dailyTool), `Expected "${dailyTool}" in Sık kullanılan araçlar`);
+    // Daily tools come first: site status summary, then a short quick-link row with the tab names.
+    assert.equal(await page.locator('.yp-plesk-tool-group').count(), 0, 'Duplicate tool card grid must be gone');
+    const summaryBox = await page.locator('[data-site-status-summary="true"]').boundingBox();
+    const quickLinks = page.locator('.ws-site-quick-links a');
+    assert.ok(summaryBox && summaryBox.y < (await quickLinks.first().boundingBox()).y, 'Site status summary must precede quick links');
+    const quickText = (await quickLinks.allInnerTexts()).map((t) => t.trim());
+    assert.ok(quickText.length <= 6, `At most six quick links, got ${JSON.stringify(quickText)}`);
+    for (const dailyTool of ['Dosyalar', 'Veritabanları', 'SSL/TLS sertifikaları', 'E-posta', 'Yedekleme ve geri yükleme']) {
+      assert.ok(quickText.includes(dailyTool), `Expected "${dailyTool}" in Hızlı erişim, got ${JSON.stringify(quickText)}`);
     }
 
     // Site Ayarları tab still exposes removal section cleanly
@@ -309,26 +313,28 @@ test('Real Playwright Chromium E2E (Zero Mocks): Global Search site tasks, Draft
       assert.equal(domainsText.includes(forbidden), false, `Forbidden English text "${forbidden}" found on /domains`);
     }
 
-    // --- ITEM 12 (Mobile 320x700, 390x844, and 834x900: visible primary site nav + single selector + zero page horizontal overflow) ---
+    // --- ITEM 12 (Mobile 320x700, 390x844, and 834x900: one-row primary site tabs + single "Diğer araçlar" menu + zero page horizontal overflow) ---
     for (const [width, height] of [[320, 700], [390, 844]]) {
       await page.setViewportSize({ width, height });
       await page.goto(`${publicOrigin}/websites/${draftDomain.id}/overview`, { waitUntil: 'networkidle' });
-      const mobileNav = page.locator('[data-mobile-site-nav="true"]');
+      const mobileNav = page.getByRole('navigation', { name: 'Site araçları', exact: true });
       await mobileNav.waitFor({ state: 'visible', timeout: 10_000 });
 
-      const mobileSelect = mobileNav.getByLabel('Diğer site araçları');
-      assert.equal(await mobileSelect.isVisible(), true, `Diğer site araçları selector must be visible at ${width}px`);
+      const moreButton = mobileNav.getByRole('button', { name: /^Diğer araçlar/ });
+      assert.equal(await moreButton.isVisible(), true, `Diğer araçlar menu button must be visible at ${width}px`);
 
-      const primaryLinks = mobileNav.locator('.ws-site-tool-mobile-primary a');
+      const primaryLinks = mobileNav.locator('.ws-site-nav-tab');
       const linkCount = await primaryLinks.count();
-      assert.ok(linkCount >= 4, `Expected at least 4 primary mobile site links at ${width}px, got ${linkCount}`);
+      assert.ok(linkCount >= 4, `Expected at least 4 primary site tabs at ${width}px, got ${linkCount}`);
+      assert.ok((await mobileNav.boundingBox()).height < 60, `Site tabs must stay on one row at ${width}px`);
 
       const metrics = await page.evaluate(() => {
-        const links = [...document.querySelectorAll('.ws-site-tool-mobile-primary a')];
+        const strip = document.querySelector('.ws-site-nav-tabs');
+        const button = document.querySelector('.ws-site-nav-more-button');
         return {
           scrollWidth: document.documentElement.scrollWidth,
           innerWidth: window.innerWidth,
-          maxRight: Math.max(...links.map((el) => Math.ceil(el.getBoundingClientRect().right))),
+          maxRight: Math.max(Math.ceil(strip.getBoundingClientRect().right), Math.ceil(button.getBoundingClientRect().right)),
         };
       });
       assert.ok(
@@ -337,11 +343,12 @@ test('Real Playwright Chromium E2E (Zero Mocks): Global Search site tasks, Draft
       );
       assert.ok(
         metrics.maxRight <= width,
-        `Mobile primary nav link clipped past ${width}px: maxRight=${metrics.maxRight}`,
+        `Mobile site tabs or menu button clipped past ${width}px: maxRight=${metrics.maxRight}`,
       );
 
-      // Selecting another tool from 'Diğer site araçları' navigates cleanly
-      await mobileSelect.selectOption('dns');
+      // Choosing another tool from the 'Diğer araçlar' menu navigates cleanly
+      await moreButton.click();
+      await page.getByRole('menu', { name: 'Diğer araçlar' }).getByRole('menuitem', { name: 'DNS', exact: true }).click();
       await page.waitForURL((url) => url.pathname === `/websites/${draftDomain.id}/dns`, { timeout: 10_000 });
     }
 

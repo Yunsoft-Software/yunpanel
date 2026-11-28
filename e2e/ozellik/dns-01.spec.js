@@ -80,7 +80,9 @@ test.describe('DNS-01 Domain zone ve DNS kayıt CRUD; desteklenen RR türleri ma
     }
 
     // DNS sekmesine geç
-    const dnsTab = page.locator('nav[aria-label="Site araçları"] a:has-text("DNS"), a[href$="/dns"]').first();
+    // DNS sits in the site page's "Diğer araçlar" menu.
+    await page.getByRole('navigation', { name: 'Site araçları', exact: true }).getByRole('button', { name: /^Diğer araçlar/ }).click({ timeout: 15000 });
+    const dnsTab = page.getByRole('menu', { name: 'Diğer araçlar' }).getByRole('menuitem', { name: 'DNS', exact: true });
     await expect(dnsTab).toBeVisible({ timeout: 15000 });
     await dnsTab.click();
 
