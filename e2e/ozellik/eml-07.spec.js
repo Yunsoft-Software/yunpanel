@@ -36,7 +36,7 @@ test.describe('EML-07 Webmail, mail istemci ayarları ve otomatik yapılandırma
   test('mutlu yol: Webmail görünümü, e-posta istemci bağlantı ayarları tanılama modalı ve fiziksel servis yanıtları', async ({ page }) => {
     // 1. Mail sayfasına git ve yerel mail domainini seç
     await page.goto('/mail');
-    await expect(page.locator('h1:has-text("Mail")')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('h1', { hasText: /^E-posta$/ })).toBeVisible({ timeout: 15000 });
 
     const localDomainRow = page.locator('table.ws-table tbody tr', { hasText: 'Bu sunucuda' }).first();
     await expect(localDomainRow).toBeVisible({ timeout: 15000 });

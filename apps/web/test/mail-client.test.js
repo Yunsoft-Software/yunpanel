@@ -346,7 +346,7 @@ test('Owner manages mailbox delivery policy across disabled domain, enabled appl
   const disabledSave = nextWrite();
   await save.click();
   assert.equal((await disabledSave).status(), 200);
-  await expect(section.getByRole('status')).toContainText('Posta alan adı kapalı olduğu için alan adı etkinleştirildiğinde uygulanacak.');
+  await expect(section.getByRole('status')).toContainText('E-posta alan adı kapalı olduğu için alan adı etkinleştirildiğinde uygulanacak.');
   await expect(section.getByRole('alert')).toHaveCount(0);
   assert.equal(configPreviewCount, 0);
   // Form kilitli değil: hemen tekrar düzenlenebilir ve temizlenebilir
@@ -365,7 +365,7 @@ test('Owner manages mailbox delivery policy across disabled domain, enabled appl
   // Kapalı alan adını etkinleştir ve sayfa Yenile ile durumun temizlendiğini doğrula
   await mailDomainRegistry.transitionLocalStatus(domain.id, { expectedRevision: domain.revision, status: 'enabled' });
   await pageRefresh.click();
-  await expect(section.getByText('Posta alan adı kapalı olduğu için alan adı etkinleştirildiğinde uygulanacak.')).toHaveCount(0);
+  await expect(section.getByText('E-posta alan adı kapalı olduğu için alan adı etkinleştirildiğinde uygulanacak.')).toHaveCount(0);
 
   // (b) Etkin posta alan adı: çakışan gönderen doğrulama hatası (mail_spam_sender_conflict)
   await allowed.fill('conflict@sender.example.test');
@@ -403,7 +403,7 @@ test('Owner manages mailbox delivery policy across disabled domain, enabled appl
   assert.equal((await preview).status(), 200);
   assert.equal((await apply).status(), 202);
   await completeNextMailConfigJob({ outcome: 'succeeded' });
-  await expect(section.getByRole('status')).toContainText('Teslimat ayarları kaydedildi ve posta hizmetine uygulandı.');
+  await expect(section.getByRole('status')).toContainText('Teslimat ayarları kaydedildi ve e-posta hizmetine uygulandı.');
   const expected = {
     mailboxId: mailbox.id, revision: 5, vacation: { subject: 'Ofis dışında', body: 'Dönünce yanıtlayacağım.' },
     allow: ['first@sender.example.test'], deny: ['second@sender.example.test'],
@@ -418,7 +418,7 @@ test('Owner manages mailbox delivery policy across disabled domain, enabled appl
   await expect(allowed).toHaveValue(expected.allow[0]);
   await expect(denied).toHaveValue(expected.deny[0]);
 
-  // (c) pending -> Uygulamayı tamamla (taze retry, PUT tekrarı yok) -> stale + reload() + Posta hizmetine uygula
+  // (c) pending -> Uygulamayı tamamla (taze retry, PUT tekrarı yok) -> stale + reload() + E-posta hizmetine uygula
   await allowed.fill('first@sender.example.test\nthird@sender.example.test');
   const pendingPut = nextWrite();
   const failedApply = page.waitForResponse(response => response.url().endsWith(`/mail-domains/${domain.id}/config-apply`));
@@ -426,7 +426,7 @@ test('Owner manages mailbox delivery policy across disabled domain, enabled appl
   assert.equal((await pendingPut).status(), 200);
   assert.equal((await failedApply).status(), 202);
   await completeNextMailConfigJob({ outcome: 'failed' });
-  await expect(section.getByRole('alert')).toContainText('Ayarlar kaydedildi. Posta hizmetine uygulanması tamamlanmadı.');
+  await expect(section.getByRole('alert')).toContainText('Ayarlar kaydedildi. E-posta hizmetine uygulanması tamamlanmadı.');
   const completeBtn = section.getByRole('button', { name: 'Uygulamayı tamamla' });
   await expect(completeBtn).toBeVisible();
 
@@ -439,7 +439,7 @@ test('Owner manages mailbox delivery policy across disabled domain, enabled appl
   assert.equal((await retryApply).status(), 202);
   assert.equal(deliveryPutCount, putsBeforeCompleteRetry, 'Uygulamayı tamamla must not repeat PUT /delivery-policy');
   await completeNextMailConfigJob({ outcome: 'failed' });
-  await expect(section.getByRole('alert')).toContainText('Ayarlar kaydedildi. Posta hizmetine uygulanması tamamlanmadı.');
+  await expect(section.getByRole('alert')).toContainText('Ayarlar kaydedildi. E-posta hizmetine uygulanması tamamlanmadı.');
 
   // Başka bir işlem posta kutusu revizyonunu ilerletir -> stale mesajı error.saved mesajını ezmeden öne geçer
   await mailboxRegistry.rotatePassword(mailbox.id, { expectedRevision: 6, password: randomBytes(24).toString('hex') });
@@ -447,11 +447,11 @@ test('Owner manages mailbox delivery policy across disabled domain, enabled appl
   await expect(section.getByRole('alert')).toContainText('Posta kutusu değişti. Güncel ayarları yükleyip yeniden uygulayın.');
   await expect(section.getByRole('button', { name: 'Güncel ayarları yükle' })).toBeVisible();
 
-  // Güncel ayarları yükle -> change.reset() ile form sessizce kilitli kalmaz, Posta hizmetine uygula çıkar
+  // Güncel ayarları yükle -> change.reset() ile form sessizce kilitli kalmaz, E-posta hizmetine uygula çıkar
   await section.getByRole('button', { name: 'Güncel ayarları yükle' }).click();
   await expect(allowed).toBeEnabled();
   await expect(allowed).toHaveValue('first@sender.example.test\nthird@sender.example.test');
-  const reapplyBtn = section.getByRole('button', { name: 'Posta hizmetine uygula' });
+  const reapplyBtn = section.getByRole('button', { name: 'E-posta hizmetine uygula' });
   await expect(reapplyBtn).toBeVisible();
 
   // Yeniden uygulama: PUT tekrarlanmadan taze config-preview + config-apply + gerçek job completion
@@ -463,7 +463,7 @@ test('Owner manages mailbox delivery policy across disabled domain, enabled appl
   assert.equal((await freshApply).status(), 202);
   const detailAfterReapply = page.waitForResponse(response => response.url().includes(`/mailboxes?mailDomainId=${domain.id}`) && response.request().method() === 'GET');
   await completeNextMailConfigJob({ outcome: 'succeeded' });
-  await expect(section.getByRole('status')).toContainText('Teslimat ayarları posta hizmetine uygulandı.');
+  await expect(section.getByRole('status')).toContainText('Teslimat ayarları e-posta hizmetine uygulandı.');
   await detailAfterReapply;
   assert.equal(deliveryPutCount, putsBeforeReapply, 'Reapply must not repeat PUT /delivery-policy');
 
@@ -476,7 +476,7 @@ test('Owner manages mailbox delivery policy across disabled domain, enabled appl
   await save.click();
   assert.equal((await racePut).status(), 200);
   assert.equal((await racePreview).status(), 409);
-  await expect(section.getByRole('status')).toContainText('Posta alan adı kapalı olduğu için alan adı etkinleştirildiğinde uygulanacak.');
+  await expect(section.getByRole('status')).toContainText('E-posta alan adı kapalı olduğu için alan adı etkinleştirildiğinde uygulanacak.');
   await expect(section.getByRole('alert')).toHaveCount(0);
   await expect(allowed).toBeEnabled();
   await detailAfterRace;
@@ -484,7 +484,7 @@ test('Owner manages mailbox delivery policy across disabled domain, enabled appl
   // Alan adını tekrar etkinleştir ve temizleme + site_manager gizliliğini doğrula
   await mailDomainRegistry.transitionLocalStatus(domain.id, { expectedRevision: 3, status: 'enabled' });
   await pageRefresh.click();
-  await expect(section.getByText('Posta alan adı kapalı olduğu için alan adı etkinleştirildiğinde uygulanacak.')).toHaveCount(0);
+  await expect(section.getByText('E-posta alan adı kapalı olduğu için alan adı etkinleştirildiğinde uygulanacak.')).toHaveCount(0);
 
   // (d) Temizleme + kalıcı doğrulama + site_manager gizliliği
   await section.getByRole('button', { name: 'Ayarları temizle' }).click();
@@ -494,7 +494,7 @@ test('Owner manages mailbox delivery policy across disabled domain, enabled appl
   assert.equal((await cleared).status(), 200);
   assert.equal((await clearApply).status(), 202);
   await completeNextMailConfigJob({ outcome: 'succeeded' });
-  await expect(section.getByRole('status')).toContainText('Teslimat ayarları kaydedildi ve posta hizmetine uygulandı.');
+  await expect(section.getByRole('status')).toContainText('Teslimat ayarları kaydedildi ve e-posta hizmetine uygulandı.');
   assert.deepEqual(await createMailboxRegistry(mailboxOptions).getDeliveryPolicy(mailbox.id), {
     mailboxId: mailbox.id, revision: 9, vacation: null, allow: [], deny: [],
   });

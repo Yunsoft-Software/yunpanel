@@ -160,7 +160,7 @@ test('Real Playwright Chromium + Panel Gateway + Real FirewallService (Zero Mock
 
   // Wait for all 4 real /api/panel/firewall/* responses to settle:
   // status/service-profiles/ports -> 200, bans -> real 400 decisions_list_failed (exact .28 partial failure profile)
-  await expect(profilesSection.getByText('Yerel E-Posta', { exact: true })).toBeVisible();
+  await expect(profilesSection.getByText('Yerel e-posta', { exact: true })).toBeVisible();
   await expect(portsSection.getByRole('table')).toBeVisible();
   await expect(bansSection.getByRole('alert')).toContainText('CrowdSec engelleme listesi alınamadı');
 
@@ -336,7 +336,7 @@ test('Real Playwright Chromium + Panel Gateway + Real FirewallService (Zero Mock
   const retryProfiles = page.waitForResponse((res) => new URL(res.url()).pathname === '/api/panel/firewall/service-profiles' && res.status() === 200);
   await profilesSection.getByRole('button', { name: 'Yeniden dene' }).click();
   await retryProfiles;
-  await expect(profilesSection.getByText('Yerel E-Posta', { exact: true })).toBeVisible();
+  await expect(profilesSection.getByText('Yerel e-posta', { exact: true })).toBeVisible();
 
   const retryPorts = page.waitForResponse((res) => new URL(res.url()).pathname === '/api/panel/firewall/ports' && res.status() === 200);
   await portsSection.getByRole('button', { name: 'Yeniden dene' }).click();

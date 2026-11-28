@@ -38,7 +38,7 @@ test.describe('EML-04 Spam filtre, allow/deny list ve antivirüs politikası', (
   test('mutlu yol: Mail arayüzü ve Rspamd spam filtre motorunun fiziksel aktifliği doğrulanır', async ({ page }) => {
     // 1. Mail sayfasına git ve yerel mail domainini seç
     await page.goto('/mail');
-    await expect(page.locator('h1:has-text("Mail")')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('h1', { hasText: /^E-posta$/ })).toBeVisible({ timeout: 15000 });
 
     const localDomainRow = page.locator('table.ws-table tbody tr', { hasText: 'Bu sunucuda' }).first();
     await expect(localDomainRow).toBeVisible({ timeout: 15000 });
@@ -61,7 +61,7 @@ test.describe('EML-04 Spam filtre, allow/deny list ve antivirüs politikası', (
 
     // 3. Sistem genelinde Rspamd servis loglarının görüntülenebilir olduğunu doğrula
     await page.goto('/mail');
-    const logsSection = page.locator('section').filter({ has: page.locator('h2', { hasText: 'Posta servis günlükleri' }) });
+    const logsSection = page.locator('section').filter({ has: page.locator('h2', { hasText: 'E-posta servis günlükleri' }) });
     if (await logsSection.isVisible({ timeout: 5000 }).catch(() => false)) {
       const serviceSelect = logsSection.locator('select');
       await expect(serviceSelect).toBeVisible();

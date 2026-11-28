@@ -264,7 +264,7 @@ test('mail detail mounts all 6 real subpanels concurrently with section tab togg
   assert.ok(panes[1].textContent.includes('Roundcube Webmail'), 'Pane 1 contains real MailWebmailPanel data');
   assert.ok(panes[2].textContent.includes('Mail aliasları'), 'Pane 2 contains real MailAliasesPanel data');
   assert.ok(panes[3].textContent.includes('DKIM') && panes[3].textContent.includes('rsa2048'), 'Pane 3 contains real MailDkimDiagnosticsPanel data');
-  assert.ok(panes[4].textContent.includes('Sunucu posta ayarları'), 'Pane 4 contains real MailConfigurationPanel data');
+  assert.ok(panes[4].textContent.includes('Sunucu e-posta ayarları'), 'Pane 4 contains real MailConfigurationPanel data');
   assert.ok(panes[5].textContent.includes('Teslimat takibi'), 'Pane 5 contains real MailDeliveryTrackingPanel');
   assert.ok(panes[6].textContent.includes('Roundcube webmail'), 'Pane 6 contains real MailOperationsPanel data');
 
@@ -1137,7 +1137,7 @@ test('fixture component actions: mail configuration preview & apply with durable
 
   const panes = container.querySelectorAll('.ws-mail-pane');
   const configPane = panes[4];
-  assert.ok(configPane.textContent.includes('Sunucu posta ayarları'), 'Configuration panel rendered');
+  assert.ok(configPane.textContent.includes('Sunucu e-posta ayarları'), 'Configuration panel rendered');
 
   // Change desired status to 'disabled'
   const statusSelect = configPane.querySelector('select');
@@ -1195,7 +1195,7 @@ test('fixture component actions: mail configuration preview & apply with durable
   assert.equal(configApplyCall.body.previewDigest, 'digest-cfg-apply-111');
   assert.equal(observedJobs.length, 1, 'Observed mail config apply durable job');
   assert.equal(observedJobs[0].id, 'job-mail-config-88');
-  assert.ok(configPane.textContent.includes('Posta ayarı işlemi sıraya alındı'), 'Job queue notice displayed');
+  assert.ok(configPane.textContent.includes('E-posta ayarı işlemi sıraya alındı'), 'Job queue notice displayed');
 
   await act(async () => {
     root.unmount();

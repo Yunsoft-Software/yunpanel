@@ -5,8 +5,8 @@ import { Badge, Button, ConfirmDialog, ErrorNotice, KeyValues, Section } from '.
 
 function blockerLabel(code) {
   const labels = {
-    mail_postmaster_mailbox_required: 'Posta hizmetini açmak için en az bir etkin e-posta hesabı gerekli.',
-    mail_service_domain_required: 'Posta hizmeti için bu sunucuda SSL sertifikalı bir alan adı gerekli.',
+    mail_postmaster_mailbox_required: 'E-posta hizmetini açmak için en az bir etkin e-posta hesabı gerekli.',
+    mail_service_domain_required: 'E-posta hizmeti için bu sunucuda SSL sertifikalı bir alan adı gerekli.',
     mail_srs_configuration_unavailable: 'Dış adreslere yönlendirme için SRS ayarı hazır değil.',
     mail_srs_configuration_not_ready: 'Dış adreslere yönlendirme için SRS durumu hazır değil.',
   };
@@ -36,7 +36,7 @@ export default function MailConfigurationPanel({ domain, onChanged }) {
       const job = await applyMailConfiguration(domain.id, { expectedRevision: domain.revision, status, preview });
       observe(job);
       setConfirming(false); setPreview(null);
-      setNotice('Posta ayarı işlemi sıraya alındı. Değişiklik, işlem başarıyla tamamlandığında geçerli olur.');
+      setNotice('E-posta ayarı işlemi sıraya alındı. Değişiklik, işlem başarıyla tamamlandığında geçerli olur.');
       onChanged?.();
     } catch (failure) { if (failure.name !== 'AbortError') setError(failure.message); }
     finally { setBusy(false); }
@@ -45,7 +45,7 @@ export default function MailConfigurationPanel({ domain, onChanged }) {
   const configuration = preview?.configuration ?? null;
   return (
     <Section
-      title="Sunucu posta ayarları"
+      title="Sunucu e-posta ayarları"
       description="Postfix, Dovecot ve Rspamd ayarları önizleme onaylandıktan sonra uygulanır."
     >
       <div className="ws-section-body">
@@ -144,7 +144,7 @@ export default function MailConfigurationPanel({ domain, onChanged }) {
       </div>
       {confirming && preview && (
         <ConfirmDialog
-          title="Sunucu posta ayarlarını uygula"
+          title="Sunucu e-posta ayarlarını uygula"
           message={`${domain.domainName} için ${preview.currentStatus} → ${preview.desiredStatus} geçişi bir işlem olarak uygulanacak. Doğrulama, yeniden yükleme veya sağlık kontrolü başarısız olursa işlem başarılı sayılmaz.`}
           confirmation={preview.confirmation}
           busy={busy}

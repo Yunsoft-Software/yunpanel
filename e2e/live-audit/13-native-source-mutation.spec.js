@@ -539,8 +539,8 @@ test('@mutation source WordPress installs in Turkish against the real site DB an
 
 test('@mutation source mail domain and mailbox forms apply the actual service before closing',async({liveApi,page})=>{
  test.setTimeout(180000);const m=owned();
- if(!m.fixture.mailDomainId){await ready(page,'/mail');await main(page).getByRole('button',{name:'Mail alan adı ekle',exact:true}).first().click();const dialog=page.getByRole('dialog');await expect(dialog).toHaveCount(1);await dialog.locator('select').filter({has:page.locator('option[value="'+m.fixture.domainId+'"]')}).selectOption(m.fixture.domainId);
-  const response=page.waitForResponse(r=>r.url().endsWith('/api/panel/mail-domains')&&r.request().method()==='POST');await dialog.getByRole('button',{name:'Posta hizmetini oluştur',exact:true}).click();const r=await response;expect(r.status()).toBe(201);const current=manifest();current.fixture.mailDomainId=(await r.json()).data.id;saveManifest(current);await expect(dialog).toBeHidden({timeout:120000});
+ if(!m.fixture.mailDomainId){await ready(page,'/mail');await main(page).getByRole('button',{name:'E-posta alan adı ekle',exact:true}).first().click();const dialog=page.getByRole('dialog');await expect(dialog).toHaveCount(1);await dialog.locator('select').filter({has:page.locator('option[value="'+m.fixture.domainId+'"]')}).selectOption(m.fixture.domainId);
+  const response=page.waitForResponse(r=>r.url().endsWith('/api/panel/mail-domains')&&r.request().method()==='POST');await dialog.getByRole('button',{name:'E-posta hizmetini oluştur',exact:true}).click();const r=await response;expect(r.status()).toBe(201);const current=manifest();current.fixture.mailDomainId=(await r.json()).data.id;saveManifest(current);await expect(dialog).toBeHidden({timeout:120000});
  }
  const now=manifest();const domain=check(await apiCall(liveApi.api,liveApi.csrf,'GET','/api/panel/mail-domains/'+now.fixture.mailDomainId),'mail.native.enabled');expect(domain.status).toBe('enabled');
  await ready(page,'/mail/'+domain.id);const file=secretsFile,secrets=JSON.parse(fs.readFileSync(file,'utf8'));secrets.mailPasswords??={};
