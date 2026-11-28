@@ -7,7 +7,7 @@ const record = (value) => Boolean(value && typeof value === 'object' && !Array.i
 const revision = (value) => Number.isSafeInteger(value) && value > 0;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function requireValue(condition) {
-  if (!condition) throw Object.assign(new Error('Posta erişim işlemi doğrulanamadı.'), { code: 'mailbox_access_response_invalid' });
+  if (!condition) throw Object.assign(new Error('E-posta erişim işlemi doğrulanamadı.'), { code: 'mailbox_access_response_invalid' });
 }
 export const EMPTY_MAILBOX_ACCESS = Object.freeze({ status: 'idle', snapshot: null, approval: null, job: null, applied: false, error: null, changes: 0 });
 export const mailboxAccessBusy = (state) => ['loading', 'checking', 'sending', 'preparing'].includes(state.status);
@@ -17,7 +17,7 @@ export function createMailboxAccessPreparation({ target, request, isCurrent = ()
     && typeof target.mailDomainId === 'string' && UUID.test(target.mailDomainId)
     && typeof target.address === 'string' && /^[a-z0-9][a-z0-9._+-]{0,63}@[a-z0-9.-]+$/.test(target.address)
     && target.address.length <= 254);
-  if ([request, isCurrent, canManage, onState].some((fn) => typeof fn !== 'function')) throw new TypeError('Posta istemcisi eksik.');
+  if ([request, isCurrent, canManage, onState].some((fn) => typeof fn !== 'function')) throw new TypeError('E-posta istemcisi eksik.');
   const identity = Object.freeze({ ...target });
   const base = `/mailboxes/${encodeURIComponent(identity.id)}`;
   const domainBase = `/mail-domains/${encodeURIComponent(identity.mailDomainId)}`;
@@ -75,7 +75,7 @@ export function createMailboxAccessPreparation({ target, request, isCurrent = ()
     if (!current()) return;
     if ([401, 403].includes(error?.status)) {
       expectedJob = null; unresolvedApply = false;
-      publish({ ...EMPTY_MAILBOX_ACCESS, status: 'forbidden', error: 'Posta hesabı yetkiniz doğrulanamadı. Güncel oturumla yeniden kontrol edin.' }); return;
+      publish({ ...EMPTY_MAILBOX_ACCESS, status: 'forbidden', error: 'E-posta hesabı yetkiniz doğrulanamadı. Güncel oturumla yeniden kontrol edin.' }); return;
     }
     publish({ status: unresolvedApply ? 'uncertain' : 'error', approval: null, applied: false,
       error: action === 'disable' ? 'Hesap kapatma sonucu doğrulanamadı. Aynı istek tekrarlanmadı; durumu yenileyin.'

@@ -8,7 +8,7 @@ const ERROR_TEXT = Object.freeze({
   mail_data_delete_domain_disable_required: 'Sunucudaki API/worker sürümü tek-hesap silme ile uyumlu değil. Alan adını kapatmayın; sunucu sürümünü kontrol edin.',
   mail_data_delete_backup_stale: 'Posta verisi yedekten sonra değişti. Önce güncel durumu kontrol edin; eski yedekle silme yapılmaz.',
   mail_data_delete_dependencies_exist: 'Kota, yönlendirme, takma ad veya çalışan iş engellerini kaldırıp durumu yenileyin.',
-  mail_domain_job_conflict: 'Bu posta alan adında çalışan bir işlem var. Tamamlandıktan sonra durumu yenileyin.',
+  mail_domain_job_conflict: 'Bu e-posta alan adında çalışan bir işlem var. Tamamlandıktan sonra durumu yenileyin.',
   mail_delete_impact_not_clear: 'Silme önkoşulları değişti. Kayıt kaldırılmadı; durumu yenileyin.',
   mailbox_removal_changed: 'Posta kutusu veya silme etkisi değişti. Güncel durumu inceleyip yeniden onaylayın.',
 });
@@ -23,7 +23,7 @@ const waiting = (job) => job && ['queued', 'running'].includes(job.status);
 // retries a mutation, deletes without a backup, or treats a job 202 as completion.
 export function createMailboxRemoval({ target: input, request, isCurrent = () => true, canManage = () => false, onState = () => {} } = {}) {
   const target = mailboxRemovalTarget(input);
-  if ([request, isCurrent, canManage, onState].some((fn) => typeof fn !== 'function')) throw new TypeError('Posta istemcisi eksik.');
+  if ([request, isCurrent, canManage, onState].some((fn) => typeof fn !== 'function')) throw new TypeError('E-posta istemcisi eksik.');
   const base = `/mailboxes/${encodeURIComponent(target.id)}`;
   let state = EMPTY_MAILBOX_REMOVAL, inFlight = false, disposed = false, ticket = null;
   let pendingProof = null;

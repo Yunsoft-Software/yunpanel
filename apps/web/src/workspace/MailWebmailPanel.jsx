@@ -180,7 +180,7 @@ export default function MailWebmailPanel({ domain, onChanged }) {
   return (
     <Section
       title="Roundcube Webmail"
-      description="Bu mail domain için paylaşımlı Roundcube webmail eşlemesi ve SSL erişimi."
+      description="Bu e-posta alan adı için paylaşımlı Roundcube webmail eşlemesi ve SSL erişimi."
       actions={<Button icon="refresh" disabled={busy} onClick={load}>Yenile</Button>}
     >
       <div className="ws-section-body">

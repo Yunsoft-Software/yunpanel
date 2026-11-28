@@ -80,7 +80,7 @@ function MailboxCreateModal({ domain, onClose, onChanged }) {
               onChange={(event) => setPassword(event.target.value)}
             />
           </label>
-          <p className="ws-muted">Hesap oluşturulur ve posta hizmetine uygulanır. Sonuç bu pencerede doğrulanır.</p>
+          <p className="ws-muted">Hesap oluşturulur ve e-posta hizmetine uygulanır. Sonuç bu pencerede doğrulanır.</p>
           <footer className="ws-modal-footer">
             <ModalCloseButton disabled={busy}>Vazgeç</ModalCloseButton>
             <Button type="submit" variant="primary" disabled={busy || !localPart || !password}>
@@ -102,7 +102,7 @@ function PasswordModal({ mailbox, onClose, onChanged }) {
     catch (failure) { if (failure.name !== 'AbortError') setError(failure.message); }
     finally { setBusy(false); }
   }
-  return <Modal title="E-posta parolasını değiştir" onClose={onClose} busy={busy}><form className="ws-form" onSubmit={submit}><ErrorNotice error={error} /><label>Yeni parola<input disabled={change.pending} type="password" value={password} required autoComplete="new-password" onChange={(event) => setPassword(event.target.value)} /></label><p className="ws-muted">Yeni parola posta hizmetine uygulanıp doğrulanır.</p><footer className="ws-modal-footer"><ModalCloseButton disabled={busy}>Vazgeç</ModalCloseButton><Button type="submit" variant="primary" disabled={busy || !password}>{busy ? 'Kaydediliyor…' : 'Parolayı değiştir'}</Button></footer></form></Modal>;
+  return <Modal title="E-posta parolasını değiştir" onClose={onClose} busy={busy}><form className="ws-form" onSubmit={submit}><ErrorNotice error={error} /><label>Yeni parola<input disabled={change.pending} type="password" value={password} required autoComplete="new-password" onChange={(event) => setPassword(event.target.value)} /></label><p className="ws-muted">Yeni parola e-posta hizmetine uygulanıp doğrulanır.</p><footer className="ws-modal-footer"><ModalCloseButton disabled={busy}>Vazgeç</ModalCloseButton><Button type="submit" variant="primary" disabled={busy || !password}>{busy ? 'Kaydediliyor…' : 'Parolayı değiştir'}</Button></footer></form></Modal>;
 }
 
 function MailboxDiagnosticsModal({ mailbox, onClose }) {
@@ -194,7 +194,7 @@ function MailboxDiagnosticsModal({ mailbox, onClose }) {
               {testResult && (
                 <div className={`ws-notice ${testResult.delivered ? 'ws-notice-success' : 'ws-notice-warn'}`} role="status">
                   <strong>{testResult.delivered ? 'Test E-postası Başarıyla Gönderildi' : 'Gönderim Başarısız'}</strong>
-                  <p>Gönderim posta sunucusu tarafından kabul edildi. Teslimatı alıcı hesabında kontrol edin.</p><p>Alıcı: {testResult.recipient} ({testResult.routing === 'local' ? 'Yerel Teslim' : 'Dış Teslim'})</p>
+                  <p>Gönderim e-posta sunucusu tarafından kabul edildi. Teslimatı alıcı hesabında kontrol edin.</p><p>Alıcı: {testResult.recipient} ({testResult.routing === 'local' ? 'Yerel Teslim' : 'Dış Teslim'})</p>
                   {testResult.messageId && <p>Mesaj ID: <code>{testResult.messageId}</code></p>}
                   {testResult.error && <p>Hata Nedeni: {testResult.error}</p>}
                 </div>
@@ -272,7 +272,7 @@ function PolicyPanel({ mailbox, onChanged }) {
   return (
     <Section
       title={`Posta kutusu ayarları · ${mailbox.address}`}
-      description="Kota ve yönlendirme değişiklikleri kaydettiğinizde posta hizmetine uygulanır."
+      description="Kota ve yönlendirme değişiklikleri kaydettiğinizde e-posta hizmetine uygulanır."
     >
       <div className="ws-section-body">
         <ErrorNotice error={error} />
@@ -344,7 +344,7 @@ function PolicyPanel({ mailbox, onChanged }) {
       {confirm === 'quota' && quota && (
         <ConfirmDialog
           title="Posta kutusu kotasını kaldır"
-          message={`${mailbox.address} kota sınırı kaldırılacak ve posta hizmetine uygulanacak.`}
+          message={`${mailbox.address} kota sınırı kaldırılacak ve e-posta hizmetine uygulanacak.`}
           confirmation={`clear-mailbox-quota:${mailbox.id}`}
           busy={busy}
           error={error}
@@ -360,7 +360,7 @@ function PolicyPanel({ mailbox, onChanged }) {
       {confirm === 'forwarding' && forwarding && (
         <ConfirmDialog
           title="Posta kutusu yönlendirmesini kaldır"
-          message={`${mailbox.address} yönlendirmesi kaldırılacak ve posta hizmetine uygulanacak.`}
+          message={`${mailbox.address} yönlendirmesi kaldırılacak ve e-posta hizmetine uygulanacak.`}
           confirmation={`clear-mailbox-forwarding:${mailbox.id}`}
           busy={busy}
           error={error}
@@ -411,7 +411,7 @@ export default function MailboxesPanel({ domain, mailboxes, onChanged }) {
             <EmptyState
               icon="mail"
               title="E-posta hesabı yok"
-              detail="Bu local mail domain için ilk mailbox kaydını oluşturun."
+              detail="Bu yerel e-posta alan adı için ilk posta kutusunu oluşturun."
               action={
                 <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>
                   E-posta hesabı oluştur

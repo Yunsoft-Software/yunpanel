@@ -8,7 +8,7 @@ const RESOURCE_LABELS = Object.freeze({
   backup: 'Yedek',
   database: 'Veritabanı',
   dns_zone: 'DNS zone',
-  mail_domain: 'Mail domain',
+  mail_domain: 'E-posta alan adı',
   docker_project: 'Docker projesi',
   job: 'İşlem',
 });
@@ -28,7 +28,7 @@ const OPERATION_LABELS = Object.freeze({
   'website.php.action':'Site bakım işlemi', 'website.backup.action':'Site yedekleme işlemi',
   'website.static.copy':'Statik siteyi kopyala', 'website.php.copy':'PHP sitesini kopyala',
   'database.inspect':'Veritabanını kontrol et', 'dns.record.apply':'DNS kaydını uygula',
-  'mail.config.apply':'Posta ayarlarını uygula', 'mail.config.rollback':'Önceki posta ayarlarına dön',
+  'mail.config.apply':'E-posta ayarlarını uygula', 'mail.config.rollback':'Önceki e-posta ayarlarına dön',
   'system.upgrade':'Sunucuyu güncelle', 'system.service.control':'Sunucu hizmetini yönet',
 });
 export function jobOperationLabel(job) {

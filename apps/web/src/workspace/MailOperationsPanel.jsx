@@ -83,7 +83,7 @@ function ServiceConnectionDiagnosticsPanel({ serverId }) {
         )}
         {protocols.length > 0 && (
           <div className="ws-table-scroll">
-            <table className="ws-table" role="table" aria-label="Mail protokolleri">
+            <table className="ws-table" role="table" aria-label="E-posta protokolleri">
               <thead>
                 <tr role="row">
                   <th scope="col">Protokol</th>
@@ -208,7 +208,7 @@ function QueuePanel({ serverId }) {
       </div>
       {items.length ? (
         <div className="ws-table-scroll">
-          <table className="ws-table" role="table" aria-label="Mail kuyruğu">
+          <table className="ws-table" role="table" aria-label="E-posta kuyruğu">
             <thead>
               <tr role="row">
                 <th scope="col">Kuyruk numarası</th>

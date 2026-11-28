@@ -65,7 +65,7 @@ function SiteMailDomain({ domain, isOwner }) {
     setState((value) => ({ ...value, busy: true, error: null }));
     try {
       const [mailboxes, aliases] = await Promise.all([listMailboxes(domain.id), listMailAliases(domain.id)]);
-      if (!Array.isArray(mailboxes) || !Array.isArray(aliases) || [...mailboxes, ...aliases].some((item) => item.mailDomainId !== domain.id)) throw new Error('Posta kaynakları bu alan adıyla eşleşmiyor.');
+      if (!Array.isArray(mailboxes) || !Array.isArray(aliases) || [...mailboxes, ...aliases].some((item) => item.mailDomainId !== domain.id)) throw new Error('E-posta kaynakları bu alan adıyla eşleşmiyor.');
       if (current === generation.current) setState({ mailboxes, aliases, busy: false, loaded: true, error: null });
     } catch (failure) {
       if (current === generation.current && failure.name !== 'AbortError') setState((value) => ({ ...value, busy: false, error: failure.message }));
@@ -79,7 +79,7 @@ function SiteMailDomain({ domain, isOwner }) {
     ['configuration', 'Gelişmiş hizmet ayarları', 'settings'],
     ...(isOwner ? [['dns', 'DNS / DKIM', 'shield']] : []),
   ];
-  if (!local) return <Section title={domain.domainName}><div className="ws-section-body"><Badge state="off">Harici posta sağlayıcısı</Badge><p className="ws-muted">Bu alan adının e-postası başka bir sağlayıcıda yönetiliyor. Yerel posta kutusu veya webmail hazırmış gibi gösterilmez.</p></div></Section>;
+  if (!local) return <Section title={domain.domainName}><div className="ws-section-body"><Badge state="off">Harici e-posta sağlayıcısı</Badge><p className="ws-muted">Bu alan adının e-postası başka bir sağlayıcıda yönetiliyor. Yerel posta kutusu veya webmail hazırmış gibi gösterilmez.</p></div></Section>;
   const surfaces = {
     mailboxes: <MailboxesPanel domain={domain} mailboxes={state.mailboxes} onChanged={load} />,
     aliases: <MailAliasesPanel domain={domain} aliases={state.aliases} onChanged={load} />,

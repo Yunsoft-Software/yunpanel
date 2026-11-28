@@ -134,7 +134,7 @@ export default function MailDkimDiagnosticsPanel({ domain, onChanged }) {
             <EmptyState
               icon="shield"
               title="DKIM anahtarı yok"
-              detail="Bu posta alan adı için sunucuda saklanan özel anahtarı ve DNS kaydını oluşturun."
+              detail="Bu e-posta alan adı için sunucuda saklanan özel anahtarı ve DNS kaydını oluşturun."
               action={
                 <Button variant="primary" onClick={() => setEditing(true)}>
                   DKIM oluştur
@@ -182,7 +182,7 @@ export default function MailDkimDiagnosticsPanel({ domain, onChanged }) {
           )}
         </div>
       </Section>
-      <Section title="Posta tanılama" description="DNS ve yönlendirme hazırlık sonuçları.">
+      <Section title="E-posta tanılama" description="DNS ve yönlendirme hazırlık sonuçları.">
         <div className="ws-section-body">
           <div className="ws-actions">
             <Button icon="refresh" disabled={busy} onClick={refresh}>
@@ -252,7 +252,7 @@ export default function MailDkimDiagnosticsPanel({ domain, onChanged }) {
               )}
             </>
           ) : diagnostics === null ? (
-            <EmptyState icon="shield" title="Tanılama sonucu yok" detail="Posta tanılaması henüz sonuç üretmedi." />
+            <EmptyState icon="shield" title="Tanılama sonucu yok" detail="E-posta tanılaması henüz sonuç üretmedi." />
           ) : (
             <div className="ws-loading">
               <span className="ws-spinner" />
@@ -269,7 +269,7 @@ export default function MailDkimDiagnosticsPanel({ domain, onChanged }) {
           <div className="ws-section-body">
             <KeyValues
               items={[
-                ['Posta Sunucusu', deliveryDiagnostics.connectionSettings.hostname],
+                ['E-posta sunucusu', deliveryDiagnostics.connectionSettings.hostname],
                 [
                   'IMAP Portları & TLS',
                   `${deliveryDiagnostics.connectionSettings.imap.ports.join(', ')} · ${deliveryDiagnostics.connectionSettings.imap.tls}`,

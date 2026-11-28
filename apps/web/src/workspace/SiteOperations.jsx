@@ -422,7 +422,7 @@ function SslOperationForm({ domain, session }) {
               disabled={locked}
               style={{ marginTop: '3px', flexShrink: 0, accentColor: 'var(--ws-brand)' }}
             />
-            <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}><strong>mail.{domain.primaryDomain}</strong> posta sunucusunu koru</span>
+            <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}><strong>mail.{domain.primaryDomain}</strong> e-posta sunucusunu koru</span>
           </label>
           <label style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', cursor: 'pointer', color: 'var(--ws-text)', minWidth: 0 }}>
             <input
@@ -432,7 +432,7 @@ function SslOperationForm({ domain, session }) {
               disabled={locked}
               style={{ marginTop: '3px', flexShrink: 0, accentColor: 'var(--ws-brand)' }}
             />
-            <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>Sertifikayı posta alan adına ata</span>
+            <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>Sertifikayı e-posta alan adına ata</span>
           </label>
           <label style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', cursor: 'pointer', color: 'var(--ws-text)', minWidth: 0 }}>
             <input

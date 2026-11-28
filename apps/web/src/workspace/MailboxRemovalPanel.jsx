@@ -11,7 +11,7 @@ import { usePolling } from './usePolling.js';
 const ACTIONS = Object.freeze({
   backup: ['Silmeden önce yedekle', 'Yalnız seçilen posta kutusunun verisi yedeklenecek. Bu işlem hesabı veya mesajları silmez.', 'Yedeği oluştur'],
   delete: ['Posta verisini sil', 'Doğrulanmış yedek korunur; bu posta kutusunun sunucudaki mesajları kaldırılır. Hesap kaydı sonraki onayda kaldırılır.', 'Posta verisini sil'],
-  finalize: ['Posta hesabını kaldır', 'Başarılı veri silme işi ve güncel bağımlılıklar yeniden doğrulanacak; yalnız seçilen posta hesabının kaydı kaldırılacak.', 'Hesap kaydını kaldır'],
+  finalize: ['E-posta hesabını kaldır', 'Başarılı veri silme işi ve güncel bağımlılıklar yeniden doğrulanacak; yalnız seçilen e-posta hesabının kaydı kaldırılacak.', 'Hesap kaydını kaldır'],
 });
 const JOB_LABELS = Object.freeze({ queued: 'Kuyrukta', running: 'Çalışıyor', succeeded: 'Tamamlandı', failed: 'Başarısız', cancelled: 'İptal edildi' });
 const KNOWN_BLOCKERS = new Set(['mail_data_backup_required', 'mailbox_quota_configured', 'mailbox_forwarding_configured', 'mailbox_alias_reference_configured', 'mail_domain_job_active']);
@@ -54,7 +54,7 @@ export function RemovalSession({ mailbox, domain, canManage, onChanged, onPolicy
   const href = (section) => (typeof window !== 'undefined' && window.location.pathname.startsWith('/websites/'))
     ? (section === 'mailboxes' ? mailboxesHref : `/websites/${encodeURIComponent(domainId)}/mail?mailTab=${section}`)
     : `/mail/${encodeURIComponent(domain.id)}?section=${section}`;
-  return <Section title={`Posta hesabını sil: ${mailbox.address}`} description="Önkoşullar → yedek → veri silme → kayıt kaldırma. Her yazma ayrı onay ister."
+  return <Section title={`E-posta hesabını sil: ${mailbox.address}`} description="Önkoşullar → yedek → veri silme → kayıt kaldırma. Her yazma ayrı onay ister."
     actions={<div className="ws-actions"><Button icon="refresh" disabled={busy || state.status === 'deleted'} onClick={() => client.current?.refresh()}>Durumu yenile</Button><Button disabled={busy} onClick={onClose}>Kapat</Button></div>}>
     <div className="ws-section-body">
       <ErrorNotice error={state.error} />
@@ -62,10 +62,10 @@ export function RemovalSession({ mailbox, domain, canManage, onChanged, onPolicy
       {busy && <p role="status"><span className="ws-spinner" />{state.status === 'sending' ? 'İşlem yanıtı bekleniyor…' : 'Güncel kayıt ve işlem durumu doğrulanıyor…'}</p>}
       {state.status === 'deleted' ? <>
         <p role="status">Posta verisinin silme işi doğrulandı ve hesap kaydı kaldırıldı. Yedek korundu.</p>
-        <p>Bu silme akışı diğer posta hesaplarını veya alan adını kapatmaz. Önceden kapalı olan alan adı da kendiliğinden açılmaz.</p>
+        <p>Bu silme akışı diğer e-posta hesaplarını veya alan adını kapatmaz. Önceden kapalı olan alan adı da kendiliğinden açılmaz.</p>
         <div className="ws-actions">
           <Button variant="primary" onClick={onClose}>Posta kutularına dön</Button>
-          <LinkButton to={href('configuration')}>Posta yapılandırmasını aç</LinkButton>
+          <LinkButton to={href('configuration')}>E-posta yapılandırmasını aç</LinkButton>
         </div>
       </> : <>
         {!state.receipt && state.status !== 'absent' && <MailboxAccessPreparation mailbox={mailbox} domain={domain} canManage={canManage}
@@ -73,11 +73,11 @@ export function RemovalSession({ mailbox, domain, canManage, onChanged, onPolicy
           onBusyChange={setAccessBusy} onChanged={() => client.current?.refresh()} />}
         {snapshot && <>
           <KeyValues items={[
-            ['Seçilen posta hesabı', snapshot.enabled ? 'Etkin — yalnız bu hesap kapatılmalı' : 'Kapalı kaydedildi; canlı erişim silme işinde denetlenir'],
-            ['Alan adı posta kaydı', snapshot.domainStatus === 'disabled' ? 'Önceden kapalı; durumu korunur' : 'Etkin kalır'],
+            ['Seçilen e-posta hesabı', snapshot.enabled ? 'Etkin — yalnız bu hesap kapatılmalı' : 'Kapalı kaydedildi; canlı erişim silme işinde denetlenir'],
+            ['Alan adı e-posta kaydı', snapshot.domainStatus === 'disabled' ? 'Önceden kapalı; durumu korunur' : 'Etkin kalır'],
             ['Posta verisi', snapshot.present ? `${snapshot.bytes.toLocaleString('tr-TR')} bayt` : 'Veri bulunamadı; doğrulanmış boş yedek yine gereklidir'],
             ['Kota / yönlendirme', `${snapshot.quota ? 'Kota var' : 'Kota yok'} · ${snapshot.forwarding ? 'Yönlendirme var' : 'Yönlendirme yok'}`],
-            ['Bağlı takma adlar', snapshot.aliases], ['Çalışan posta işlemleri', snapshot.activeJobs],
+            ['Bağlı takma adlar', snapshot.aliases], ['Çalışan e-posta işlemleri', snapshot.activeJobs],
           ]} />
           {(snapshot.quota || snapshot.forwarding) && <p>Kayıt silinmeden önce kota ve yönlendirme politikalarını kaldırın. <Button onClick={onPolicy}>Kota / yönlendirmeyi düzenle</Button></p>}
           {snapshot.aliases > 0 && <p>Bu adrese yönlenen takma adları düzenleyin. Başka alan adından gelen bağlantılar için sunucu yöneticisine başvurun. <LinkButton to={href('aliases')}>Takma adları aç</LinkButton></p>}
