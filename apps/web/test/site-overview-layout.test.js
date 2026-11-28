@@ -16,7 +16,7 @@ import { createAuthStore } from '../../api/src/auth/auth-store.js';
 import { createDomainRegistry } from '../../api/src/domains/domain-registry.js';
 import { createServerRegistry } from '../../api/src/runtime/server-registry.js';
 import { createWebsiteRegistry } from '../../api/src/websites/website-registry.js';
-import { SITE_QUICK_LINK_LIMIT, SITE_TABS, certificateState, certificateTone, consumptionSummary, siteQuickLinks } from '../src/workspace/site-model.js';
+import { SITE_QUICK_LINK_LIMIT, SITE_TABS, certificateState, certificateTone, siteQuickLinks } from '../src/workspace/site-model.js';
 
 const source = (file) => readFile(new URL(`../src/workspace/${file}`, import.meta.url), 'utf8');
 const DAY = 86400000;
@@ -50,15 +50,6 @@ test('SSL badge reads "SSL · N gün" with tone by remaining days and keeps the 
   assert.equal(certificateState(domain, null, NOW).state, 'unknown');
 });
 
-test('consumption values are compact and never invented', () => {
-  assert.deepEqual(consumptionSummary(undefined, { loading: true }), { value: 'Ölçülüyor…', detail: null, state: 'unknown' });
-  assert.equal(consumptionSummary(undefined).value, 'Ölçülemedi');
-  assert.equal(consumptionSummary({ unknown: true, measured: null, reason: 'Kaynak yok' }).value, 'Ölçülemedi');
-  const disk = consumptionSummary({ measured: 0.5, bytes: 512 * 1024, unit: 'MB', definedLimit: 500, enforcedLimit: null, status: 'ok' });
-  assert.deepEqual(disk, { value: '512 KB', detail: 'Sınır: 500 MB', state: 'active' });
-  assert.equal(consumptionSummary({ measured: 12, unit: 'MB', definedLimit: null, enforcedLimit: null }).detail, 'Sınırsız');
-});
-
 test('overview quick links are at most six and use the tab names', () => {
   const links = siteQuickLinks(SITE_TABS);
   assert.ok(links.length <= SITE_QUICK_LINK_LIMIT && SITE_QUICK_LINK_LIMIT <= 6);
@@ -78,7 +69,9 @@ test('source: status summary comes before the tool links and the duplicate tool 
   assert.doesNotMatch(page, /toolCategories|toolSubtitles|Sık kullanılan araçlar|Geliştirici ve sunucu araçları/);
   assert.match(page, /<Badge state=\{ssl\.badgeState\}>\{ssl\.badgeLabel\}<\/Badge>/);
   assert.match(page, /title=\{ssl\.title\}/);
-  assert.match(page, /getWebsiteConsumption\(websiteId, \{ signal: controller\.signal \}\)/);
+  // Disk/traffic measurement runs du under the site user per request; the overview must not trigger it.
+  assert.doesNotMatch(page, /getWebsiteConsumption|\/consumption/);
+  assert.match(page.slice(page.indexOf("function SiteStatusSummary")), /Kaynak kullanımını gör/);
   const css = await source('ui/site-overview.css');
   assert.doesNotMatch(css, /#[a-f0-9]{3,8}\b|font-family:|--ws-[\w-]+\s*:/i);
 });
@@ -149,6 +142,8 @@ test('Real Playwright Chromium: grouped site tabs, keyboard menu, every tool rea
     const page = await context.newPage();
     const pageErrors = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
+    const consumptionCalls = [];
+    page.on('request', (request) => { if (new URL(request.url()).pathname.endsWith('/consumption')) consumptionCalls.push(new URL(request.url()).pathname); });
     await page.goto(`${publicOrigin}/websites`, { waitUntil: 'networkidle' });
     await page.locator('input[name="username"]').fill('owneradmin');
     await page.locator('input[name="password"]').fill(password);
@@ -169,13 +164,22 @@ test('Real Playwright Chromium: grouped site tabs, keyboard menu, every tool rea
     // Summary first, then at most six quick links; the duplicate tool grid is gone.
     const summary = page.locator('[data-site-status-summary="true"]');
     await summary.waitFor();
-    await page.locator('[data-site-summary="disk"] .ws-site-summary-value').filter({ hasText: /KB|MB|GB/ }).waitFor({ timeout: 10_000 });
+    const resourcesLink = page.locator('[data-site-summary="resources"]').getByRole('link', { name: 'Kaynak kullanımını gör', exact: true });
+    await resourcesLink.waitFor();
+    assert.equal(await resourcesLink.getAttribute('href'), `/websites/${record.id}/resources`);
+    assert.deepEqual(consumptionCalls, [], 'overview must not start a disk measurement');
     const quick = page.locator('.ws-site-quick-links a');
     assert.ok(await quick.count() <= 6);
     assert.ok((await summary.boundingBox()).y < (await quick.first().boundingBox()).y);
     assert.ok((await quick.first().boundingBox()).y < (await page.getByRole('heading', { name: 'Yayın bilgileri', exact: true }).boundingBox()).y);
     assert.equal(await page.locator('.yp-plesk-tool-group').count(), 0);
     assert.equal(await page.locator('.ws-site-meta .ws-site-ssl-badge').innerText(), 'SSL kapalı');
+
+    await resourcesLink.click();
+    await page.waitForURL(`${base}/resources`);
+    await page.locator('tr[data-consumption-metric="diskSpaceMb"]').waitFor({ timeout: 10_000 });
+    assert.equal(consumptionCalls.length >= 1, true, 'the resources tab measures on demand');
+    await page.goto(`${base}/overview`, { waitUntil: 'networkidle' });
 
     // Keyboard: ArrowDown opens and focuses the first item, arrows move, Escape closes and returns focus.
     const more = nav.getByRole('button', { name: /^Diğer araçlar/ });

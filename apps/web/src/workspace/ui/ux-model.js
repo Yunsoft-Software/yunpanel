@@ -113,15 +113,15 @@ export function websiteCount(resource) {
 const DAILY_SITE_TASKS = Object.freeze([
   Object.freeze({
     tab: 'backup',
-    label: 'Yedekleme ve Geri Yükleme',
+    label: 'Yedekleme ve geri yükleme',
     icon: 'archive',
     globalRoute: '/backup',
-    globalLabel: 'Yedekleme ve Geri Yükleme',
+    globalLabel: 'Yedekleme ve geri yükleme',
     keywords: ['yedek', 'yedekleme', 'backup', 'backups', 'geri yükleme', 'geri yukleme', 'restore'],
   }),
   Object.freeze({
     tab: 'files',
-    label: 'Dosya Yöneticisi',
+    label: 'Dosyalar',
     icon: 'folder',
     globalRoute: '/files',
     globalLabel: 'Dosyalar',
@@ -129,10 +129,10 @@ const DAILY_SITE_TASKS = Object.freeze([
   }),
   Object.freeze({
     tab: 'ssl',
-    label: 'SSL/TLS Sertifikaları',
+    label: 'SSL/TLS sertifikaları',
     icon: 'shield',
     globalRoute: '/ssl',
-    globalLabel: 'SSL/TLS Sertifikaları',
+    globalLabel: 'SSL/TLS sertifikaları',
     keywords: ['ssl', 'tls', 'sertifika', 'https', 'certificate'],
   }),
   Object.freeze({
@@ -177,15 +177,15 @@ const DAILY_SITE_TASKS = Object.freeze([
   }),
   Object.freeze({
     tab: 'cron',
-    label: 'Zamanlanmış Görevler',
+    label: 'Zamanlanmış görevler',
     icon: 'clock',
     globalRoute: '/cron',
-    globalLabel: 'Zamanlanmış Görevler',
+    globalLabel: 'Zamanlanmış görevler',
     keywords: ['cron', 'zamanlanmış', 'zamanlanmis', 'görev', 'gorev'],
   }),
   Object.freeze({
     tab: 'resources',
-    label: 'Site Kaynakları',
+    label: 'Site kaynakları',
     icon: 'box',
     globalRoute: null,
     globalLabel: null,

@@ -86,6 +86,9 @@ test('Navigation & headings use clean "Web Siteleri" label and zero AI-slop deve
   assert.match(recoveryPanel, /<details className="ws-disclosure" open=\{!operation\.ready\}>/);
   assert.doesNotMatch(primitives, /ortak kök/);
   assert.match(dockerPage, /getDockerCatalog\(debouncedQuery,\s*\{\s*live:\s*true/);
-  assert.match(siteDetail, /yp-plesk-tool-groups/);
+  // Site overview: status summary first, then a short quick-link row (no duplicate tool card grid).
+  assert.match(siteDetail, /<SiteStatusSummary /);
+  assert.match(siteDetail, /ws-site-quick-links/);
+  assert.doesNotMatch(siteDetail, /yp-plesk-tool-groups/);
   assert.doesNotMatch(dbPage, /Aksiyon gerekli/);
 });

@@ -394,12 +394,17 @@ test('SCN-E2E-06: /websites/:id Overview & /websites/:id/hosting Interactive Ngi
   await manageLink.waitFor({ state: 'visible', timeout: 15000 });
   await manageLink.click();
 
-  const nginxCardLink = page.locator('a:has-text("Web Sunucusu & Nginx")').first();
+  // Overview: hosting is a quick link; domains is the primary "Alan adları ve SSL" tab; hosting is also in "Diğer araçlar".
+  const nginxCardLink = page.locator('.ws-site-quick-links a', { hasText: 'Barındırma ayarları' }).first();
   await nginxCardLink.waitFor({ state: 'visible', timeout: 15000 });
+  const siteNav = page.getByRole('navigation', { name: 'Site araçları', exact: true });
+  await siteNav.getByRole('link', { name: 'Alan adları ve SSL', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
+  await siteNav.getByRole('button', { name: /^Diğer araçlar/ }).click();
+  await page.getByRole('menu', { name: 'Diğer araçlar' }).getByRole('menuitem', { name: 'Barındırma ayarları', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
+  await page.keyboard.press('Escape');
 
   const overviewText = await page.locator('main').innerText();
-  assert.match(overviewText, /Web Sunucusu & Nginx/, 'SiteDetailPage must display Web Sunucusu & Nginx card');
-  assert.match(overviewText, /Alan Adları & Yönlendirme/, 'SiteDetailPage must display Alan Adları & Yönlendirme card');
+  assert.doesNotMatch(overviewText, /Web Sunucusu & Nginx|Alan Adları & Yönlendirme/, 'Overview uses the tab names, not separate card names');
 
   // Open /websites/:id/hosting (Barındırma ayarları)
   await nginxCardLink.click();

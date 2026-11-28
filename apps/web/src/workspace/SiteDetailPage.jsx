@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useWorkspace } from './WorkspaceContext.jsx';
 import { Badge, Button, CollectionNotice, EmptyState, ErrorNotice, Icon, KeyValues, LinkButton, PageHeading, Section } from './PanelKit.jsx';
-import { SITE_TABS, certificateState, consumptionSummary, siteQuickLinks, externalSiteUrl, matchingApplications, normalizeSiteTab, parentTrail, safeReturnHref, selectedApplication, siteHref, siteJobs, formatDate, domainTargetLabel } from './site-model.js';
+import { SITE_TABS, certificateState, siteQuickLinks, externalSiteUrl, matchingApplications, normalizeSiteTab, parentTrail, safeReturnHref, selectedApplication, siteHref, siteJobs, formatDate, domainTargetLabel } from './site-model.js';
 import { ApplicationOperations, SslOperations } from './SiteOperations.jsx';
 import DomainOperations from './DomainOperations.jsx';
 import DomainHostingPanel from './DomainHostingPanel.jsx';
@@ -24,7 +24,7 @@ import WebsiteRemovalPanel from './WebsiteRemovalPanel.jsx';
 import ProvisioningRecoveryPanel from './ProvisioningRecoveryPanel.jsx';
 import SiteCopyDialog, { siteCopyRequest } from './StaticSiteCopyDialog.jsx';
 import SiteNavigation from './ui/SiteNavigation.jsx';
-import { getWebsiteConsumption, panelRequest } from '../api.js';
+import { panelRequest } from '../api.js';
 import './ui/site-overview.css';
 
 function LegacyWebsiteRepair({ domain, canManage, onChanged }) {
@@ -72,25 +72,9 @@ function SummaryItem({ label, value, detail, state, link, metric }) {
     </dd>
   </div>;
 }
-function useWebsiteConsumption(websiteId, enabled) {
-  const [result, setResult] = useState({ status: 'idle', data: null });
-  useEffect(() => {
-    if (!enabled || !websiteId) { setResult({ status: 'idle', data: null }); return undefined; }
-    const controller = new AbortController();
-    setResult({ status: 'loading', data: null });
-    getWebsiteConsumption(websiteId, { signal: controller.signal })
-      .then((data) => { if (!controller.signal.aborted) setResult({ status: 'ready', data }); })
-      .catch((failure) => { if (failure?.name !== 'AbortError' && !controller.signal.aborted) setResult({ status: 'error', data: null }); });
-    return () => controller.abort();
-  }, [websiteId, enabled]);
-  return result;
-}
-function SiteStatusSummary({ domain, website, ssl, runtime, runtimeTool, application, measure, tool }) {
-  const consumption = useWebsiteConsumption(website?.id, measure);
-  const metrics = consumption.data?.metrics ?? {};
-  const loading = consumption.status === 'loading';
-  const disk = consumptionSummary(metrics.diskSpaceMb, { loading });
-  const traffic = consumptionSummary(metrics.trafficMb, { loading });
+// Disk and traffic are measured on demand (du under the site user) on the resources tab; the overview only links there.
+function SiteStatusSummary({ domain, ssl, runtime, runtimeTool, application, tool }) {
+  const resources = tool('resources');
   const sslValue = Number.isFinite(ssl.days) && ssl.days > 0 ? `${ssl.days} gün kaldı` : ssl.label;
   return <section className="ws-section ws-site-summary" aria-labelledby="site-summary-title" data-site-status-summary="true">
     <header className="ws-section-heading"><div><h2 id="site-summary-title">Site durumu</h2></div></header>
@@ -99,8 +83,7 @@ function SiteStatusSummary({ domain, website, ssl, runtime, runtimeTool, applica
       <SummaryItem metric="ssl" label="SSL sertifikası" value={sslValue} state={ssl.badgeState}
         detail={ssl.expiryLabel ? `Bitiş: ${ssl.expiryLabel}` : null} link={tool('ssl')} />
       <SummaryItem metric="runtime" label="Çalışma ortamı" value={runtime} detail={application?.name ?? null} link={tool(runtimeTool)} />
-      {measure && <SummaryItem metric="disk" label="Disk kullanımı" value={disk.value} detail={disk.detail} link={tool('resources')} />}
-      {measure && <SummaryItem metric="traffic" label="Aylık trafik" value={traffic.value} detail={traffic.detail} />}
+      {resources && <SummaryItem metric="resources" label="Disk ve trafik" value={<Link className="ws-site-summary-link" to={resources.to}>Kaynak kullanımını gör</Link>} />}
     </dl>
   </section>;
 }
@@ -208,8 +191,8 @@ function SiteWorkspace({ websiteId, tab }) {
           <LinkButton variant="primary" to={siteHref(domain.id, 'domains')} icon="arrow">Yayına al / İncele</LinkButton>
         </div>
       )}
-      <SiteStatusSummary domain={domain} website={website} ssl={ssl} runtime={runtimeSummary} application={application}
-        runtimeTool={runtimeType === 'php' ? 'php' : 'node'} measure={tabs.some(([key]) => key === 'resources')} tool={(key) => {
+      <SiteStatusSummary domain={domain} ssl={ssl} runtime={runtimeSummary} application={application}
+        runtimeTool={runtimeType === 'php' ? 'php' : 'node'} tool={(key) => {
           const match = tabs.find(([tabKey]) => tabKey === key);
           return match ? { to: `${siteHref(domain.id, key)}${query}`, label: match[1] } : null;
         }} />

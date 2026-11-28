@@ -132,12 +132,14 @@ test('Site navigation: task groups and tools navigation wrap gracefully without 
 
   // Nav landmarks have descriptive aria-labels
   assert.match(siteNav, /<nav className="ws-plesk-site-navigation" aria-label="Site araçları">/);
-  assert.match(siteNav, /<div className="ws-tabs ws-plesk-task-tools"/);
+  assert.match(siteNav, /<div className="ws-site-nav-tabs"/);
+  assert.match(siteNav, /aria-haspopup="menu"/);
 
-  // CSS guarantees flexible wrap, max-width 100%, and overflow-wrap anywhere
+  // CSS: one row of tabs within 100% width; narrow screens scroll the tabs sideways instead of overflowing the page.
   assert.match(pleskNavCss, /flex-wrap:\s*wrap;/);
   assert.match(pleskNavCss, /max-width:\s*100%;/);
-  assert.match(pleskNavCss, /overflow-wrap:\s*anywhere;/);
+  assert.match(pleskNavCss, /@media \(max-width: 768px\) \{[\s\S]*?\.ws-site-nav-tabs \{[\s\S]*?flex-wrap: nowrap;[\s\S]*?overflow-x: auto;/);
+  assert.match(pleskNavCss, /max-width: min\(22rem, calc\(100vw - 24px\)\)/);
 });
 
 /* ==========================================================================\n   6. Mail & DB Tables Accessibility & Mobile Scroll Containment\n   ========================================================================== */
