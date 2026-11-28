@@ -2296,3 +2296,13 @@
     Sitenin veritabanı kullanıcısının son uygulama işi bulunamazsa (ör. eski kurulum, iş kaydı temizlenmiş) /phpmyadmin-handoffs 409 phpmyadmin_handoff_credential_not_applied döner. Arayüz sunucunun İngilizce mesajını ('The Website database credential is not in a verified applied state') gösterir, kullanıcıya çözüm yolu vermez. .28'de yp-wp.webrich.news'te tekrar üretildi; yp-staging'de aynı yetkiler yeniden uygulanınca phpMyAdmin açıldı. Beklenen: düğme aynı yetkileri bir kez yeniden uygulayıp phpMyAdmin'i açar; olmazsa Türkçe ve çözüm söyleyen mesaj gösterir.
 
 - **Kabul:** Hata tekrar üretilmiyor; `orkestra/orchestrator.py verify --quick` geçiyor.
+
+### T984 · Tarayıcı testleri eski dist ile koşuyor; API testi eski posta metnini bekliyor
+- **Bağımlı:** —
+- **Dosyalar:** `apps/web/package.json apps/api/test/site-create-result-wiring.test.js`
+- **Kaynak:** QA · 2026-11-29 00:29
+- **İş:** Önce tekrar üret ve otomatik teste çevir, sonra düzelt. Kayıt:
+
+    verify test adımını derlemeden önce koşturur; apps/web pretest yalnız dist yoksa derler. Bu yüzden dist'e karşı koşan tarayıcı testleri (site-overview-layout, hosting-settings-layout) eski derlemeyle düşüyor (6830f795..798a3ed5 verify'ında T979 yeniden açıldı; yeniden derlemeyle 4/4). Ayrıca apps/api/test/site-create-result-wiring.test.js SiteCreateResult.jsx'te T978 öncesi 'posta durumunu' metnini bekliyor. Beklenen: pretest her koşuda web'i derler; API testi yeni metni bekler.
+
+- **Kabul:** Hata tekrar üretilmiyor; `orkestra/orchestrator.py verify --quick` geçiyor.

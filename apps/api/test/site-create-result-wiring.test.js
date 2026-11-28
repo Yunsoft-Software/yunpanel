@@ -92,7 +92,7 @@ test('SiteCreateResult component uses Domain-ID for navigation and labels interr
   // Separates registration success from running service success
   assert.match(resultCode, /Kayıt oluşturma ile servislerin çalışır duruma gelmesi ayrı aşamalardır\./);
   assert.match(resultCode, /Site kaydı korundu\. Tamamlanmayan veya doğrulanamayan adımları Genel Bakış bölümünden inceleyin\./);
-  assert.match(resultCode, /Kurulum planındaki zorunlu adımlar tamamlandı\. Yayın, SSL ve posta durumunu ilgili site araçlarından doğrulayın\./);
+  assert.match(resultCode, /Kurulum planındaki zorunlu adımlar tamamlandı\. Yayın, SSL ve e-posta durumunu ilgili site araçlarından doğrulayın\./);
 });
 
 test('SiteCreateResult and shared-site result containers wire keyboard focus, screen reader live regions, and theme focus styles', async () => {
