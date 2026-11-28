@@ -1,0 +1,196 @@
+/* Barındırma ayarları (T980): titled groups on one left edge, cache presets
+   attached to their field and a save bar that sticks while the draft is dirty.
+   Selectors start with `html .workspace-shell` so they outrank the shared
+   `.ws-form` / `.ws-button` rules in design-system/theme.css. */
+
+/* `.ws-section` clips with overflow: hidden, which would stop the save bar from
+   sticking to the viewport. `clip` keeps the rounded corners without making the
+   section a scroll container. */
+html .workspace-shell .ws-section.ws-hosting-settings {
+  overflow: clip;
+}
+
+html .workspace-shell .ws-hosting-heading-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* The form sits inside `.ws-section-body`, which already pads it. Nested
+   `.ws-form` padding is what pushed checkboxes and fields to different edges. */
+html .workspace-shell .ws-form.ws-hosting-form {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 0 !important;
+  padding: 0 !important;
+}
+
+html .workspace-shell .ws-hosting-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+html .workspace-shell .ws-hosting-group {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  margin: 0;
+  padding: 20px 0;
+  border: 0;
+  border-top: 1px solid var(--ws-border);
+  min-width: 0;
+}
+
+html .workspace-shell .ws-hosting-form > .ws-hosting-group:first-child,
+html .workspace-shell .ws-hosting-form > .ws-hosting-fields:first-child > .ws-hosting-group:first-child {
+  padding-top: 4px;
+  border-top: 0;
+}
+
+html .workspace-shell .ws-hosting-group-title {
+  margin: 0;
+  color: var(--ws-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+html .workspace-shell .ws-hosting-group > :is(p, .ws-notice, .ws-actions, details, label) {
+  margin: 0;
+}
+
+html .workspace-shell .ws-hosting-group > .ws-actions > .ws-button,
+html .workspace-shell .ws-hosting-group .ws-actions[role='group'] {
+  flex: 0 0 auto;
+}
+
+/* Statik dosya önbelleği: input, quick options and hint read as one field. */
+html .workspace-shell .ws-hosting-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(100%, calc(50% - 9px));
+  min-width: 0;
+}
+
+html .workspace-shell .ws-hosting-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+html .workspace-shell .ws-hosting-presets > .ws-field-hint {
+  margin-right: 2px;
+}
+
+html .workspace-shell .ws-button.ws-hosting-preset {
+  min-height: 26px !important;
+  height: 26px !important;
+  padding: 0 10px !important;
+  border-radius: 999px !important;
+  font-size: 12px !important;
+}
+
+html .workspace-shell .ws-button.ws-hosting-preset[aria-pressed='true'] {
+  border-color: var(--ws-accent) !important;
+  background: var(--ws-accent-soft) !important;
+}
+
+/* Özel yanıt başlıkları */
+html .workspace-shell .ws-hosting-headers {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+html .workspace-shell .ws-hosting-headers > legend {
+  margin: 0 0 6px;
+  padding: 0;
+  color: var(--ws-text);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+html .workspace-shell .ws-hosting-headers > p {
+  margin: 0;
+}
+
+html .workspace-shell .ws-hosting-header-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--ws-border);
+  border-radius: 6px;
+}
+
+/* Alt yol proxy kuralları: an empty list is one muted line, not a hero block. */
+html .workspace-shell .ws-hosting-proxy .ws-hosting-empty {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px dashed var(--ws-border);
+  border-radius: 6px;
+}
+
+/* Save bar: a plain footer while clean, a sticky bar while the draft is dirty. */
+html .workspace-shell .ws-hosting-savebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--ws-border);
+}
+
+html .workspace-shell .ws-hosting-savebar > p {
+  flex: 1 1 260px;
+  margin: 0;
+  min-width: 0;
+}
+
+html .workspace-shell .ws-hosting-savebar > .ws-actions {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+html .workspace-shell .ws-hosting-savebar.is-dirty {
+  position: sticky;
+  bottom: 0;
+  z-index: 30;
+  margin-inline: -18px;
+  padding: 12px 18px;
+  border-top-color: var(--ws-accent);
+  background: var(--ws-surface);
+  box-shadow: 0 -10px 24px -12px rgb(0 0 0 / 0.45);
+}
+
+html .workspace-shell .ws-hosting-savebar.is-dirty > p {
+  color: var(--ws-text);
+}
+
+@media (max-width: 640px) {
+  html .workspace-shell .ws-hosting-field {
+    width: 100%;
+  }
+
+  html .workspace-shell .ws-hosting-savebar.is-dirty {
+    margin-inline: -14px;
+    padding: 10px 14px;
+  }
+
+  html .workspace-shell .ws-hosting-savebar > .ws-actions {
+    width: 100%;
+  }
+
+  html .workspace-shell .ws-hosting-savebar > .ws-actions > .ws-button {
+    flex: 1 1 0;
+  }
+}

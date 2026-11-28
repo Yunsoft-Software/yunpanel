@@ -3,16 +3,17 @@ import { panelRequest, waitForJob } from '../api.js';
 import { usePanelSession } from '../panel-session.jsx';
 import { sessionTransitionPending, sessionVersion } from '../session-client.js';
 import { useWorkspace } from './WorkspaceContext.jsx';
-import { Badge, Button, CollectionNotice, EmptyState, ErrorNotice, KeyValues, LinkButton, Section } from './PanelKit.jsx';
+import { Badge, Button, CollectionNotice, ErrorNotice, KeyValues, LinkButton, Section } from './PanelKit.jsx';
 import { siteHref } from './site-model.js';
 import { useUnsavedChanges } from './UnsavedChanges.jsx';
 import { DomainAliasError, aliasErrorMessage } from './domain-alias-model.js';
 import { createDomainHostingClient } from './domain-hosting-client.js';
 import { createHostingForm, editHostingForm, hostingFormDirty, hostingWriteBlock, refreshHostingForm, reloadHostingForm } from './domain-hosting-form.js';
 import { listDockerProjects, resolveServerDockerProxyRule } from './docker-compose-client.js';
-import NginxSettingsFields from './NginxSettingsFields.jsx';
+import NginxSettingsFields, { HostingSettingsGroup } from './NginxSettingsFields.jsx';
 import ProtectedPathUsers from './ProtectedPathUsers.jsx';
 import RedirectTargetFields from './RedirectTargetFields.jsx';
+import './ui/hosting-settings.css';
 
 export const JAMSTACK_FRAMEWORK_PRESETS = [
   { id: 'nextjs', label: 'Next.js', path: '/api', innerPort: '3000', outerPort: '127.0.0.1:13000', websocket: true },
@@ -294,8 +295,8 @@ export function NginxSubPathProxyBuilder({
   }
 
   return (
-    <fieldset className="ws-form" aria-label="Alt yol proxy kuralları">
-      <legend>Alt yol proxy kuralları</legend>
+    <fieldset className="ws-hosting-group ws-hosting-proxy" aria-label="Alt yol proxy kuralları">
+      <h3 className="ws-hosting-group-title">Alt yol proxy kuralları</h3>
       <p className="ws-field-hint">
         Alan adı altındaki /api gibi yolları bu sunucudaki Docker Compose servislerine yönlendirin. Değişiklikler Kaydet ve uygula ile kalıcı olarak yayınlanır.
       </p>
@@ -344,7 +345,7 @@ export function NginxSubPathProxyBuilder({
           </table>
         </div>
       ) : (
-        <EmptyState title="Tanımlı alt yol proxy kuralı yok" />
+        <p className="ws-field-hint ws-hosting-empty">Tanımlı alt yol proxy kuralı yok.</p>
       )}
 
       {editable ? (
@@ -434,7 +435,7 @@ export function NginxSubPathProxyBuilder({
             >
               Projeleri yenile
             </Button>
-            <LinkButton to="/docker" icon="layers">Docker Projeleri</LinkButton>
+            <LinkButton to="/docker" icon="layers">Docker projeleri</LinkButton>
           </div>
         </>
       ) : (
@@ -571,29 +572,41 @@ function HostingForm({ domain, generation }) {
       setNotice('Barındırma ayarları uygulandı.'); refreshAll();
     });
   }
+  const formDisabled = busy || !canManage || form?.base?.state === 'suspended';
+  const sslLink = <div className="ws-actions"><LinkButton to={siteHref(domain.id, 'ssl')} icon="shield">SSL/TLS sertifikaları</LinkButton></div>;
+  const publication = <span className="ws-hosting-publication" title={!form ? 'Yayın durumu doğrulanamadı.' : pendingPublication
+    ? 'Önceki ayar değişikliği tamamlanmamış.' : 'Site güncel barındırma ayarlarını kullanıyor.'}>
+    <Badge state={pendingPublication ? 'staged' : 'active'}>{pendingPublication ? 'Yayına uygulanmayı bekliyor' : 'Yayında (güncel)'}</Badge></span>;
   return <>
-    <Section title="Barındırma ayarları" description="Sitenin yönlendirme, yükleme ve web sunucusu tercihlerini tek seferde kaydedip uygulayın."
-      actions={<Button icon="refresh" disabled={busy || !canManage} onClick={reload}>Güncel kaydı yükle</Button>}>
+    <Section className="ws-hosting-settings" title="Barındırma ayarları" description="Sitenin yönlendirme, yükleme ve web sunucusu tercihlerini tek seferde kaydedip uygulayın."
+      actions={<div className="ws-actions ws-hosting-heading-actions">{publication}
+        <Button icon="refresh" disabled={busy || !canManage} onClick={reload}>Güncel kaydı yükle</Button></div>}>
       <div className="ws-section-body">
         <CollectionNotice resource={jobs} label="Site işlemleri" />
         <ErrorNotice error={error} />
         {notice && <div className="ws-notice" role="status">{notice}</div>}
         {blocked && <p className="ws-notice ws-notice-warn" role="status">{blocked}</p>}
-        {form && <form className="ws-form" onSubmit={save} aria-describedby={hintId}>
-          {form.base.targetType === 'redirect' ? <RedirectTargetFields target={form.values.target}
-            disabled={busy || !canManage || form.base.state === 'suspended'} onChange={value => edit('target', value)} /> : <>
-          <label className="ws-check"><input type="checkbox" checked={form.values.httpsRedirect}
-            disabled={busy || !canManage || form.base.state === 'suspended' || (form.base.httpsMode !== 'managed' && !form.values.httpsRedirect)}
-            onChange={(event) => edit('httpsRedirect', event.target.checked)} />HTTP → HTTPS yönlendirmesi</label>
-          <label className="ws-check"><input type="checkbox" checked={form.values.canonicalRedirect}
-            disabled={busy || !canManage || form.base.state === 'suspended'}
-            onChange={(event) => edit('canonicalRedirect', event.target.checked)} />Ek alan adlarını {form.values.nginxSettings.preferredDomain ?? form.base.primaryDomain} adresine yönlendir</label>
-          <p id={hintId} className="ws-field-hint">Ayarlar yalnız {form.base.primaryDomain} sitesine uygulanır.</p>
-          {form.base.httpsMode !== 'managed' && <p className="ws-notice ws-notice-warn">HTTP → HTTPS yönlendirmesinden önce SSL/TLS ekranında HTTPS yapılandırın.</p>}
-          {form.base.httpsMode === 'managed' && form.values.httpsRedirect && !form.base.certificateId
-            && <p className="ws-notice ws-notice-warn">SSL sertifikası bağlı değil. Bu tercihin kaydedilmesi HTTPS erişiminin hazır olduğunu göstermez.</p>}
+        {(!form || pendingPublication) && <p className="ws-muted">{!form ? 'Yayın durumu doğrulanamadı.'
+          : 'Önceki ayar değişikliği tamamlanmamış. Kaydet ve uygula ile devam edebilirsiniz.'}</p>}
+        {form && <form className="ws-form ws-hosting-form" onSubmit={save} aria-describedby={hintId}>
+          {form.base.targetType === 'redirect' ? <HostingSettingsGroup title="Yönlendirme">
+            <RedirectTargetFields target={form.values.target} disabled={formDisabled} onChange={value => edit('target', value)} />
+            {sslLink}
+          </HostingSettingsGroup> : <>
           <NginxSettingsFields domainNames={[form.base.primaryDomain, ...form.base.aliases]} targetType={form.base.targetType} settings={form.values.nginxSettings}
-            disabled={busy || !canManage || form.base.state === 'suspended'} onChange={value => edit('nginxSettings', value)} />
+            disabled={formDisabled} onChange={value => edit('nginxSettings', value)} routing={<>
+              <label className="ws-check"><input type="checkbox" checked={form.values.httpsRedirect}
+                disabled={busy || !canManage || form.base.state === 'suspended' || (form.base.httpsMode !== 'managed' && !form.values.httpsRedirect)}
+                onChange={(event) => edit('httpsRedirect', event.target.checked)} />HTTP → HTTPS yönlendirmesi</label>
+              <label className="ws-check"><input type="checkbox" checked={form.values.canonicalRedirect}
+                disabled={busy || !canManage || form.base.state === 'suspended'}
+                onChange={(event) => edit('canonicalRedirect', event.target.checked)} />Ek alan adlarını {form.values.nginxSettings.preferredDomain ?? form.base.primaryDomain} adresine yönlendir</label>
+              <p id={hintId} className="ws-field-hint">Ayarlar yalnız {form.base.primaryDomain} sitesine uygulanır.</p>
+              {form.base.httpsMode !== 'managed' && <p className="ws-notice ws-notice-warn">HTTP → HTTPS yönlendirmesinden önce SSL/TLS ekranında HTTPS yapılandırın.</p>}
+              {form.base.httpsMode === 'managed' && form.values.httpsRedirect && !form.base.certificateId
+                && <p className="ws-notice ws-notice-warn">SSL sertifikası bağlı değil. Bu tercihin kaydedilmesi HTTPS erişiminin hazır olduğunu göstermez.</p>}
+              {sslLink}
+            </>} />
           <NginxSubPathProxyBuilder
             domain={form.base}
             routes={form.values.nginxSettings.proxyRoutes ?? []}
@@ -602,21 +615,19 @@ function HostingForm({ domain, generation }) {
             onChange={updateProxyRoutes}
           />
           </>}
-          <div className="ws-actions">
-            <Button type="submit" variant="primary" disabled={busy || Boolean(blocked) || (!dirty && !pendingPublication)}>{busy ? 'Ayarlar uygulanıyor…' : 'Kaydet ve uygula'}</Button>
-            <Button disabled={busy || !canManage || !dirty} onClick={reset}>Değişiklikleri iptal et</Button>
+          <div className={`ws-hosting-savebar${dirty ? ' is-dirty' : ''}`} data-hosting-savebar={dirty ? 'dirty' : 'clean'} role="group" aria-label="Barındırma ayarlarını kaydet">
+            <p className="ws-muted">{busy ? <span role="status">{progress?.phase === 'stage' ? 'Yapılandırma kontrol ediliyor…' : progress?.phase === 'activate' ? 'Ayarlar siteye uygulanıyor…' : 'Ayarlar kaydediliyor…'}</span>
+              : dirty ? 'Kaydedilmemiş değişiklikler var. Sayfadan ayrılmadan önce taslağı kaydedin veya değişiklikleri iptal edin.'
+                : pendingPublication ? 'Önceki değişiklik yayına uygulanmayı bekliyor.' : 'Kaydedilmemiş değişiklik yok.'}</p>
+            <div className="ws-actions">
+              <Button disabled={busy || !canManage || !dirty} onClick={reset}>Değişiklikleri iptal et</Button>
+              <Button type="submit" variant="primary" disabled={busy || Boolean(blocked) || (!dirty && !pendingPublication)}>{busy ? 'Ayarlar uygulanıyor…' : 'Kaydet ve uygula'}</Button>
+            </div>
           </div>
         </form>}
         {form && form.base.targetType !== 'redirect' && <ProtectedPathUsers domainId={domain.id} savedPaths={form.base.nginxSettings.protectedPaths}
           disabled={busy || !canManage || form.base.state === 'suspended'} />}
-        {busy && <p role="status">{progress?.phase === 'stage' ? 'Yapılandırma kontrol ediliyor…' : progress?.phase === 'activate' ? 'Ayarlar siteye uygulanıyor…' : 'Ayarlar kaydediliyor…'}</p>}
-        <div className="ws-actions"><Badge state={pendingPublication ? 'staged' : 'active'}>{pendingPublication ? 'Yayına uygulanmayı bekliyor' : 'Yayında (Güncel)'}</Badge></div>
-        <p className="ws-muted">{!form ? 'Yayın durumu doğrulanamadı.' : pendingPublication
-          ? 'Önceki ayar değişikliği tamamlanmamış. Kaydet ve uygula ile devam edebilirsiniz.' : 'Site güncel barındırma ayarlarını kullanıyor.'}</p>
-        <div className="ws-actions">
-          <LinkButton to={siteHref(domain.id, 'ssl')}>SSL/TLS Sertifikaları</LinkButton>
-        </div>
-        {dirty && <p className="ws-muted">Sayfadan ayrılmadan önce taslağı kaydedin veya değişiklikleri iptal edin.</p>}
+        {!form && sslLink}
         <details className="ws-section ws-disclosure"><summary>Tanılama ve teknik yayın bilgileri</summary><KeyValues items={[
           ['Alan adı kimliği', domain.id],
           ['Hedef revizyon', form?.base?.desiredRevision ?? '—'],
