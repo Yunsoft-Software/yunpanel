@@ -53,7 +53,7 @@ test('firewall ui wiring: FirewallPage uses clean Turkish copy, independent fail
 
   // Verify CrowdSec integration
   assert.match(pageSrc, /CrowdSec/);
-  assert.match(pageSrc, /Bouncer/);
+  assert.match(pageSrc, />Saldırı engelleme</);
 
   // Verify clean end-user target restriction copy and zero hardcoded test IPs / English buzzwords / swallowed catches
   assert.match(pageSrc, /isFirewallStatusVerified/);
