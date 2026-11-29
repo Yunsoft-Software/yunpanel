@@ -295,3 +295,10 @@ export {
   previewWafPolicy,
   wafPolicyTemplatePolicy,
 } from './waf-policy.js';
+
+export {
+  NginxLoginProtectionTemplateError,
+  YUNPANEL_LOGIN_PROTECTION_CONF_PATH,
+  nginxLoginProtectionPolicy,
+  renderNginxLoginProtectionConfig,
+} from './nginx-login-protection.js';
