@@ -983,6 +983,83 @@ function sanitizeManagedServiceState(value) {
   return { id: value.id, installed: value.installed, active: value.active, packages, units, health };
 }
 
+// CrowdSec firewall bouncer evidence: identifiers only. The bouncer API key never reaches the job record.
+const CROWDSEC_EVIDENCE_BOOLEANS = ['applied', 'changed', 'sideEffects', 'registered', 'reregisteredAfterPullTimeout', 'coversForwardedTraffic'];
+const CROWDSEC_SECRET_FIELD_RE = /(api[_-]?key|secret|token|password|credential)/i;
+const CROWDSEC_BOUNCER_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$/;
+const CROWDSEC_MODE_RE = /^[a-z][a-z0-9_-]{0,15}$/;
+const CROWDSEC_NAME_RE = /^[A-Za-z][A-Za-z0-9_-]{0,30}$/;
+const CROWDSEC_NAME_KEY_RE = /^[a-z][a-z0-9_]{0,15}$/;
+const CROWDSEC_SCENARIO_NAME_RE = /^[a-z0-9][a-z0-9_-]{0,63}\/[a-z0-9][a-z0-9_-]{0,63}$/;
+// RFC 3339 (cscli JSON) or Go's default time format (`2026-11-29 10:00:00 +0000 UTC`).
+const CROWDSEC_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z| ?[+-]\d{2}:?\d{2}( [A-Z]{1,5})?)$/;
+
+function crowdsecEvidenceError(message) {
+  return new JobRegistryError('invalid_job_result', `CrowdSec protection result ${message}`);
+}
+
+function assertNoCrowdsecSecretField(value, depth = 0) {
+  if (depth > 4) throw crowdsecEvidenceError('is too deeply nested');
+  if (!value || typeof value !== 'object') return;
+  for (const [key, entry] of Object.entries(value)) {
+    if (CROWDSEC_SECRET_FIELD_RE.test(key)) throw crowdsecEvidenceError('must not carry credentials');
+    assertNoCrowdsecSecretField(entry, depth + 1);
+  }
+}
+
+/** A table/chain/ipset/hook list: an array of names, or a small map such as `{ ipv4, ipv6 }`. */
+function sanitizeCrowdsecNameList(value, field) {
+  const invalid = () => crowdsecEvidenceError(`${field} list is invalid`);
+  if (Array.isArray(value)) {
+    if (value.length > 8 || value.some((name) => typeof name !== 'string' || !CROWDSEC_NAME_RE.test(name))) throw invalid();
+    return [...value];
+  }
+  if (!value || typeof value !== 'object') throw invalid();
+  const entries = Object.entries(value);
+  if (entries.length < 1 || entries.length > 8
+    || entries.some(([key, name]) => !CROWDSEC_NAME_KEY_RE.test(key) || typeof name !== 'string' || !CROWDSEC_NAME_RE.test(name))) {
+    throw invalid();
+  }
+  return Object.fromEntries(entries);
+}
+
+function sanitizeCrowdsecProtectionResult(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw crowdsecEvidenceError('is missing');
+  assertNoCrowdsecSecretField(value);
+  if (value.ready !== true || value.pulling !== true) throw crowdsecEvidenceError('does not confirm a pulling firewall bouncer');
+  if (typeof value.sideEffects !== 'boolean') throw crowdsecEvidenceError('side effects are unknown');
+  const evidence = { ready: true, pulling: true };
+  for (const key of CROWDSEC_EVIDENCE_BOOLEANS) {
+    if (value[key] === undefined) continue;
+    if (typeof value[key] !== 'boolean') throw crowdsecEvidenceError(`${key} is invalid`);
+    evidence[key] = value[key];
+  }
+  if (value.bouncerName !== undefined) {
+    if (typeof value.bouncerName !== 'string' || !CROWDSEC_BOUNCER_NAME_RE.test(value.bouncerName)) throw crowdsecEvidenceError('bouncer name is invalid');
+    evidence.bouncerName = value.bouncerName;
+  }
+  if (value.mode !== undefined) {
+    if (typeof value.mode !== 'string' || !CROWDSEC_MODE_RE.test(value.mode)) throw crowdsecEvidenceError('mode is invalid');
+    evidence.mode = value.mode;
+  }
+  if (value.lastPullAt !== undefined) {
+    if (typeof value.lastPullAt !== 'string' || !CROWDSEC_TIMESTAMP_RE.test(value.lastPullAt)
+      || !Number.isFinite(Date.parse(value.lastPullAt))) throw crowdsecEvidenceError('last pull time is invalid');
+    evidence.lastPullAt = value.lastPullAt;
+  }
+  for (const key of ['tables', 'chains', 'ipsets', 'hooks']) {
+    if (value[key] !== undefined) evidence[key] = sanitizeCrowdsecNameList(value[key], key);
+  }
+  if (value.scenario !== undefined) {
+    const scenario = value.scenario;
+    if (!scenario || typeof scenario !== 'object' || Array.isArray(scenario)
+      || typeof scenario.name !== 'string' || !CROWDSEC_SCENARIO_NAME_RE.test(scenario.name)
+      || typeof scenario.changed !== 'boolean') throw crowdsecEvidenceError('scenario is invalid');
+    evidence.scenario = { name: scenario.name, changed: scenario.changed };
+  }
+  return evidence;
+}
+
 function sanitizeManagedServiceResult(job, result) {
   if (job.operation === OPERATIONS.SYSTEM_SERVICES_INSPECT) {
     if (job.payload?.serviceId) {
@@ -1005,7 +1082,10 @@ function sanitizeManagedServiceResult(job, result) {
       throw new JobRegistryError('invalid_job_result', 'Managed service installation result is inconsistent');
     }
     let configurationResult = null;
-    if (result.configurationResult !== undefined) {
+    if (service.id === 'crowdsec' && result.configurationResult !== undefined) {
+      // Install evidence of the firewall bouncer. Inspect-only receipt recovery completes without it.
+      configurationResult = sanitizeCrowdsecProtectionResult(result.configurationResult);
+    } else if (result.configurationResult !== undefined) {
       const value = result.configurationResult;
       const digests = ['previewSha256', 'fpmSha256', 'nginxSha256', 'signonConfigSha256', 'signonBridgeSha256'];
       const facts = ['applied', 'sideEffects', 'httpHealthy', 'fpmSocketHealthy', 'gatewaySocketHealthy'];
