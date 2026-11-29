@@ -25,6 +25,8 @@ import {
   fetchCrowdsecBans,
   addCrowdsecBan,
   removeCrowdsecBan,
+  crowdsecInstallPath,
+  installCrowdsecProtection,
 } from '../src/workspace/firewall-client.js';
 import { setSession } from '../src/session-client.js';
 
@@ -211,4 +213,28 @@ test('Firewall client sends every request through /api/panel/firewall/* gateway 
 
   // Confirm zero legacy /api/firewall/* URLs were ever emitted by firewall-client.js
   assert.equal(seen.some((entry) => entry.url.startsWith('/api/firewall')), false);
+});
+
+test('installCrowdsecProtection starts the managed crowdsec install job and waits for it with the shared poller', async () => {
+  assert.equal(crowdsecInstallPath('srv-local-01'), '/servers/srv-local-01/services/crowdsec/install');
+  assert.equal(crowdsecInstallPath('server/one'), '/servers/server%2Fone/services/crowdsec/install');
+  assert.throws(() => crowdsecInstallPath(''), TypeError);
+  assert.throws(() => crowdsecInstallPath(null), TypeError);
+
+  const calls = [];
+  const runJob = async (path, body) => { calls.push(['runJob', path, body]); return { id: 'job-1', status: 'queued' }; };
+  const waitForJob = async (id) => { calls.push(['waitForJob', id]); return { id, status: 'succeeded' }; };
+  const terminal = await installCrowdsecProtection({ serverId: 'srv-local-01', runJob, waitForJob });
+  assert.deepEqual(terminal, { id: 'job-1', status: 'succeeded' });
+  assert.deepEqual(calls, [
+    ['runJob', '/servers/srv-local-01/services/crowdsec/install', { confirmation: 'install:crowdsec' }],
+    ['waitForJob', 'job-1'],
+  ]);
+
+  const failure = Object.assign(new Error('The host service package could not be installed.'), { code: 'managed_service_install_failed' });
+  await assert.rejects(
+    () => installCrowdsecProtection({ serverId: 'srv-local-01', runJob, waitForJob: async () => { throw failure; } }),
+    (err) => err === failure,
+  );
+  await assert.rejects(() => installCrowdsecProtection({ serverId: 'srv-local-01', runJob }), TypeError);
 });

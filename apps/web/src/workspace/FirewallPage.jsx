@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { waitForJob } from '../api.js';
+import { useWorkspace } from './WorkspaceContext.jsx';
 import {
   Badge,
   Button,
@@ -19,13 +21,17 @@ import {
   fetchCrowdsecBans,
   addCrowdsecBan,
   removeCrowdsecBan,
+  installCrowdsecProtection,
 } from './firewall-client.js';
 import {
+  BOUNCER_OFF_BAN_WARNING,
   createResourceState,
+  formatBouncerProtection,
   formatDockerCoexistenceStatus,
   formatFirewallError,
   formatFirewallOverallStatus,
   formatPortReachability,
+  formatProtectionInstallError,
   formatServiceProfileLabel,
   formatProviderFirewallNotice,
   isFirewallStatusVerified,
@@ -67,6 +73,7 @@ function SectionLoadError({ title, message, onRetry, disabled = false }) {
 }
 
 export default function FirewallPage() {
+  const { runJob, updateJob, isOwner } = useWorkspace();
   const [statusRes, setStatusRes] = useState(() => createResourceState('loading'));
   const [profilesRes, setProfilesRes] = useState(() => createResourceState('loading'));
   const [portsRes, setPortsRes] = useState(() => createResourceState('loading'));
@@ -99,6 +106,11 @@ export default function FirewallPage() {
 
   // Delete modal state
   const [deleteCandidate, setDeleteCandidate] = useState(null);
+
+  // Attack protection (CrowdSec install job)
+  const [protectionBusy, setProtectionBusy] = useState(false);
+  const [protectionError, setProtectionError] = useState(null);
+  const protectionPending = useRef(false);
 
   const mountedRef = useRef(true);
   const controllersRef = useRef({
@@ -353,6 +365,34 @@ export default function FirewallPage() {
     }
   }
 
+  const bouncerProtection = statusRes.state === 'ready'
+    ? formatBouncerProtection(statusRes.data, { isOwner, statusVerified })
+    : null;
+
+  async function handleEnableProtection() {
+    if (protectionPending.current || !bouncerProtection?.canEnable) return;
+    protectionPending.current = true;
+    setProtectionBusy(true);
+    setProtectionError(null);
+    try {
+      const terminal = await installCrowdsecProtection({
+        serverId: statusRes.data?.serverId,
+        runJob,
+        waitForJob,
+      });
+      updateJob(terminal);
+    } catch (err) {
+      if (err?.job) updateJob(err.job);
+      if (mountedRef.current && err?.name !== 'AbortError') {
+        setProtectionError(formatProtectionInstallError(err));
+      }
+    } finally {
+      protectionPending.current = false;
+      if (mountedRef.current) setProtectionBusy(false);
+    }
+    if (mountedRef.current) await Promise.allSettled([loadStatus(), loadBans()]);
+  }
+
   const allPorts = portsRes.state === 'ready' ? portsRes.data.ports : [];
   const filteredPorts = allPorts.filter((p) => {
     if (filterMode === 'listening') return p.isListening;
@@ -492,18 +532,21 @@ export default function FirewallPage() {
             </div>
 
             <div data-testid="firewall-card-crowdsec" className="ws-firewall-stat-card">
-              <div className="ws-firewall-stat-label">CrowdSec Bouncer</div>
+              <div className="ws-firewall-stat-label">Saldırı engelleme</div>
               <div className="ws-firewall-stat-value">
                 {statusRes.state === 'loading' ? (
                   <Badge state="running">Yükleniyor…</Badge>
-                ) : !statusVerified ? (
+                ) : !bouncerProtection ? (
                   <Badge state="error">Bilinmiyor</Badge>
                 ) : (
-                  <Badge state={statusRes.data.crowdsec?.bouncerActive ? 'active' : 'stale'}>
-                    {statusRes.data.crowdsec?.bouncerActive ? 'Bouncer Aktif' : 'Bouncer Pasif'}
-                  </Badge>
+                  <Badge state={bouncerProtection.badgeState}>{bouncerProtection.label}</Badge>
                 )}
               </div>
+              {bouncerProtection && bouncerProtection.state !== 'unknown' && (
+                <div className="ws-firewall-stat-detail" data-testid="firewall-protection-detail">
+                  {bouncerProtection.detail}
+                </div>
+              )}
               <div className="ws-firewall-stat-detail">
                 {bansRes.state === 'loading'
                   ? 'Aktif Engellemeler: Yükleniyor…'
@@ -511,8 +554,31 @@ export default function FirewallPage() {
                     ? 'Aktif Engellemeler: Erişilemedi'
                     : `Aktif Engellemeler: ${bansRes.data.length} IP`}
               </div>
+              {bouncerProtection?.note && (
+                <div className="ws-firewall-stat-detail" data-testid="firewall-protection-note">
+                  {bouncerProtection.note}
+                </div>
+              )}
+              {bouncerProtection?.canEnable && (
+                <div>
+                  <Button
+                    variant="primary"
+                    icon="shield"
+                    onClick={handleEnableProtection}
+                    disabled={protectionBusy}
+                  >
+                    {protectionBusy ? 'Koruma açılıyor…' : 'Korumayı aç'}
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
+
+          {protectionError && (
+            <div data-testid="firewall-protection-error">
+              <ErrorNotice error={protectionError} />
+            </div>
+          )}
 
           {portsRes.state === 'ready' && portsRes.data?.summary && (
             <div className="ws-firewall-summary-bar">
@@ -973,6 +1039,12 @@ export default function FirewallPage() {
         <div className="ws-section-body">
           <div className="ws-firewall-subcard">
             <h4>Manuel IP Engelleme Ekle</h4>
+            {bouncerProtection?.banWarning && (
+              <div className="ws-notice ws-notice-warning" role="note" data-testid="firewall-ban-bouncer-warning">
+                <Icon name="alert" />
+                <span>{BOUNCER_OFF_BAN_WARNING}</span>
+              </div>
+            )}
             {banError && (
               <div style={{ color: 'var(--ws-danger)', fontSize: '0.875rem' }}>
                 <strong>Hata:</strong> {banError}
