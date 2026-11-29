@@ -79,11 +79,12 @@ export function createCrowdsecManager({
       bouncers = null;
     }
     const entry = bouncers?.find((candidate) => candidate.name === name) ?? null;
+    const registered = entry?.valid === true;
     const state = bouncerPullState(entry, { now: nowFn(), maxAgeMs: pullMaxAgeMs });
     return {
       name,
-      registered: Boolean(entry),
-      pulling: state.pulling,
+      registered,
+      pulling: registered && state.pulling,
       lastPullAt: state.lastPullAt,
     };
   }

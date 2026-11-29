@@ -61,6 +61,7 @@ test('inspectCrowdsec is unhealthy while an active bouncer does not pull decisio
     [[{ name: BOUNCER_ID, last_pull: '0001-01-01T00:00:00Z' }], null],
     [[{ name: BOUNCER_ID, last_pull: '2026-11-28T10:00:00Z' }], '2026-11-28T10:00:00Z'],
     [[{ name: 'someone-else', last_pull: '2026-11-29T09:59:59Z' }], null],
+    [[{ name: BOUNCER_ID, last_pull: '2026-11-29T09:59:59Z', revoked: true }], '2026-11-29T09:59:59Z'],
   ];
   for (const [bouncers, lastPullAt] of cases) {
     const manager = createCrowdsecManager({
@@ -75,6 +76,7 @@ test('inspectCrowdsec is unhealthy while an active bouncer does not pull decisio
     });
     const inspected = await manager.inspectCrowdsec();
     assert.equal(inspected.bouncer.active, true);
+    assert.equal(inspected.bouncer.registered, bouncers[0].name === BOUNCER_ID && bouncers[0].revoked !== true);
     assert.equal(inspected.bouncer.pulling, false);
     assert.equal(inspected.bouncer.lastPullAt, lastPullAt);
     assert.equal(inspected.healthy, false);

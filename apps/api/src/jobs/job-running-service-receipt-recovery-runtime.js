@@ -1,5 +1,5 @@
 import os from 'node:os';
-import { createManagedServiceManager } from '@yunpanel/host-runtime';
+import { createCrowdsecManager, createManagedServiceManager } from '@yunpanel/host-runtime';
 import { createDurableJobRegistry } from './durable-job-registry.js';
 import { createJobRecoveryContextReader } from './job-recovery-context.js';
 import {
@@ -10,6 +10,7 @@ import {
 import { createJobRecoveryStore } from './job-recovery-store.js';
 import { createJobRegistry } from './job-registry.js';
 import { recoverRunningServiceReceiptMutation } from './job-running-service-receipt-recovery.js';
+import { inspectServiceStateForRecovery } from './job-running-service-recovery-runtime.js';
 import { createMigrationServiceStatus } from '../migration/local-migration-cli.js';
 import { createManagedServiceMutationReceiptStore } from '../runtime/managed-service-mutation-receipt.js';
 import { createServerRegistry } from '../runtime/server-registry.js';
@@ -28,6 +29,7 @@ export async function runRunningServiceReceiptRecoveryFromStores({
   contextReaderFactory = createJobRecoveryContextReader,
   receiptStoreFactory = createManagedServiceMutationReceiptStore,
   managedServiceManagerFactory = createManagedServiceManager,
+  crowdsecInspectorFactory = createCrowdsecManager,
   serviceStatus = createMigrationServiceStatus(),
   recoverCommand = recoverRunningServiceReceiptMutation,
 } = {}) {
@@ -39,6 +41,7 @@ export async function runRunningServiceReceiptRecoveryFromStores({
     contextReaderFactory,
     receiptStoreFactory,
     managedServiceManagerFactory,
+    crowdsecInspectorFactory,
     serviceStatus,
     recoverCommand,
   ]) {
@@ -67,6 +70,10 @@ export async function runRunningServiceReceiptRecoveryFromStores({
   if (!manager || typeof manager.inspect !== 'function') {
     throw new JobRecoveryRuntimeError('job_recovery_service_evidence_invalid', 'Managed service recovery evidence provider is invalid');
   }
+  const crowdsecInspector = crowdsecInspectorFactory();
+  if (!crowdsecInspector || typeof crowdsecInspector.inspectCrowdsec !== 'function') {
+    throw new JobRecoveryRuntimeError('job_recovery_service_evidence_invalid', 'Managed service recovery evidence provider is invalid');
+  }
 
   const result = await recoverCommand({
     serverId,
@@ -75,7 +82,7 @@ export async function runRunningServiceReceiptRecoveryFromStores({
     serviceStatus,
     loadJobContext: (id) => contextReader.read(id),
     readMutationReceipt: (receiptServerId, receiptJobId) => receiptStore.read(receiptServerId, receiptJobId),
-    inspectServiceState: (serviceId) => manager.inspect(serviceId),
+    inspectServiceState: (serviceId) => inspectServiceStateForRecovery(manager, crowdsecInspector, serviceId),
   });
   return Object.freeze({ ...result, statePaths: paths });
 }

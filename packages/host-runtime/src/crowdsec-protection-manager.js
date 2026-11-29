@@ -258,7 +258,7 @@ export function createCrowdsecProtectionManager({
         entry = null;
       }
       const state = bouncerPullState(entry, { now: nowFn(), maxAgeMs: pullMaxAgeMs });
-      if (state.pulling) return state;
+      if (entry?.valid === true && state.pulling) return state;
       if (nowFn() >= deadline) {
         throw new CrowdsecProtectionError('crowdsec_bouncer_not_pulling', 'Ağ engelleyicisi CrowdSec kararlarını çekmiyor');
       }
@@ -285,11 +285,14 @@ export function createCrowdsecProtectionManager({
     const storedName = sanitizeBouncerName(idText);
     const name = storedName ?? DEFAULT_FIREWALL_BOUNCER_NAME;
     const bouncers = await listBouncers();
-    const listed = bouncers.some((entry) => entry.name === name);
+    const listedEntry = bouncers.find((entry) => entry.name === name) ?? null;
+    const listed = Boolean(listedEntry);
+    // A revoked entry is not a valid registration; it must be deleted before the name can be added again.
+    const registeredValid = listed && listedEntry.valid === true;
     const storedKey = local.get('api_key') ?? '';
     const keyPresent = API_KEY_RE.test(storedKey);
 
-    const needsRegistration = !storedName || !listed || !keyPresent;
+    const needsRegistration = !storedName || !registeredValid || !keyPresent;
     const modeValid = local.get('mode') === FIREWALL_BOUNCER_LAYOUT.mode;
     const apiUrlValid = normalizeApiUrl(local.get('api_url')) === desiredApiUrl;
 

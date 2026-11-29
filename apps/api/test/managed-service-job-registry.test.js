@@ -18,7 +18,9 @@ const servicePackages = {
   memcached: ['memcached'],
   netdata: ['netdata'],
   goaccess: ['goaccess'],
+  crowdsec: ['crowdsec', 'crowdsec-firewall-bouncer'],
 };
+const serviceUnits = { redis: ['redis-server.service'], crowdsec: ['crowdsec.service', 'crowdsec-firewall-bouncer.service'] };
 
 function serviceState(id, { installed = false, active = false } = {}) {
   const unitless = ['roundcube', 'phpmyadmin', 'elfinder', 'restic', 'rclone', 'goaccess'].includes(id);
@@ -26,7 +28,7 @@ function serviceState(id, { installed = false, active = false } = {}) {
   const configuration = !installed
     ? 'not_checked'
     : ['postfix', 'dovecot', 'rspamd', 'roundcube', 'phpmyadmin', 'elfinder', 'restic', 'rclone'].includes(id) ? 'valid' : 'not_applicable';
-  const unitName = id === 'redis' ? 'redis-server.service' : `${id}.service`;
+  const unitNames = serviceUnits[id] ?? [`${id}.service`];
   return {
     id,
     label: 'must-not-persist',
@@ -39,15 +41,15 @@ function serviceState(id, { installed = false, active = false } = {}) {
       version: installed ? '1.2.3-1' : null,
       raw: 'PRIVATE',
     })),
-    units: unitless ? [] : [{
-      unit: unitName,
+    units: unitless ? [] : unitNames.map((unit) => ({
+      unit,
       loadState: installed ? 'loaded' : 'not-found',
       activeState: effectiveActive ? 'active' : 'inactive',
       subState: effectiveActive ? 'running' : 'dead',
       unitFileState: installed ? 'enabled' : 'unknown',
       inspectionError: false,
       rawOutput: 'PRIVATE',
-    }],
+    })),
     health: {
       status: !installed ? 'not_installed' : unitless ? 'installed' : effectiveActive ? 'ready' : 'inactive',
       configuration,

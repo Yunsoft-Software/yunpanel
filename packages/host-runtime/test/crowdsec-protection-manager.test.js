@@ -46,7 +46,7 @@ async function createHost({
 
   let clock = Date.parse('2026-11-29T10:00:00Z');
   let keyCounter = 0;
-  const bouncers = new Map(Object.entries(registered).map(([name, key]) => [name, { key, lastPull: null }]));
+  const bouncers = new Map(Object.entries(registered).map(([name, key]) => [name, { key, lastPull: null, revoked: false }]));
   const calls = [];
   const issuedKeys = [];
 
@@ -57,15 +57,24 @@ async function createHost({
     const key = local.match(/^api_key:\s*(\S+)/m)?.[1];
     const mode = local.match(/^mode:\s*(\S+)/m)?.[1];
     const entry = bouncers.get(id);
-    if (entry && key === entry.key && mode === 'nftables') entry.lastPull = new Date(clock).toISOString();
+    if (entry && !entry.revoked && key === entry.key && mode === 'nftables') entry.lastPull = new Date(clock).toISOString();
   }
 
   const execFn = async (file, args) => {
     calls.push([file, [...args]]);
     if (file === '/usr/bin/cscli' && args.join(' ') === 'bouncers list -o json') {
       return {
+        // Field set verified on CrowdSec 1.8.2: last_pull is JSON null until the first pull.
         stdout: JSON.stringify([...bouncers].map(([name, entry]) => ({
-          name, ip_address: '127.0.0.1', valid: true, last_pull: entry.lastPull, type: 'crowdsec-firewall-bouncer', version: 'v0.0.25',
+          name,
+          ip_address: '127.0.0.1',
+          revoked: entry.revoked,
+          last_pull: entry.lastPull,
+          type: 'crowdsec-firewall-bouncer',
+          version: 'v0.0.25',
+          created_at: '2026-11-29T09:00:00Z',
+          updated_at: '2026-11-29T09:00:00Z',
+          auth_type: 'api-key',
         }))),
       };
     }
@@ -74,7 +83,7 @@ async function createHost({
       keyCounter += 1;
       const key = `IssuedSecretKey${String(keyCounter).padStart(4, '0')}ZZZZZZZZZZZZZZZZ`;
       issuedKeys.push(key);
-      bouncers.set(args[2], { key, lastPull: null });
+      bouncers.set(args[2], { key, lastPull: null, revoked: false });
       return { stdout: `${key}\n` };
     }
     if (file === '/usr/bin/cscli' && args[0] === 'bouncers' && args[1] === 'delete') {
@@ -143,8 +152,14 @@ test('reads the local API address from config.yaml and maps wildcard listeners t
 });
 
 test('parseBouncerList keeps only non-secret fields', () => {
-  const parsed = parseBouncerList(JSON.stringify([{ name: 'a', last_pull: '2026-11-29T10:00:00Z', api_key: 'x'.repeat(32) }]));
+  const parsed = parseBouncerList(JSON.stringify([
+    { name: 'a', last_pull: '2026-11-29T10:00:00Z', revoked: false, api_key: 'x'.repeat(32) },
+    { name: 'b', last_pull: null, revoked: true },
+  ]));
   assert.deepEqual(Object.keys(parsed[0]).sort(), ['lastPull', 'name', 'type', 'valid', 'version']);
+  assert.equal(parsed[0].valid, true);
+  assert.equal(parsed[1].valid, false);
+  assert.equal(parsed[1].lastPull, null);
   assert.deepEqual(parseBouncerList('null'), []);
   assert.equal(parseBouncerList('not json'), null);
 });
@@ -309,4 +324,18 @@ test('a missing CrowdSec config fails closed before any command', async (t) => {
   await rm(host.configPath);
   await assert.rejects(host.manager.ensureFirewallBouncer(), { code: 'crowdsec_config_missing' });
   assert.equal(host.calls.length, 0);
+});
+
+test('a revoked registration is deleted and registered again under the same name', async (t) => {
+  const host = await createHost();
+  t.after(host.cleanup);
+  host.bouncers.get('FirewallBouncer-abcdef0123456789abcdef0123456789').revoked = true;
+  const result = await host.manager.ensureFirewallBouncer();
+  assert.equal(result.registered, true);
+  assert.equal(result.pulling, true);
+  const commands = commandsOf(host.calls);
+  const deleteIndex = commands.indexOf('cscli bouncers delete FirewallBouncer-abcdef0123456789abcdef0123456789');
+  assert.ok(deleteIndex >= 0 && commands.indexOf('cscli bouncers add FirewallBouncer-abcdef0123456789abcdef0123456789 -o raw') > deleteIndex);
+  assert.equal((await host.readLocal()).includes(PACKAGE_KEY), false);
+  assert.equal(JSON.stringify(result).includes(host.issuedKeys[0]), false);
 });
