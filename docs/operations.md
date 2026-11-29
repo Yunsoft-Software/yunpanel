@@ -53,6 +53,8 @@ Staging’den canlıya aktarım planlayıcısı (`apps/api/src/wordpress/wordpre
 
 Packaged job-recovery.mjs status ile exact job/operation ve host evidence incelenir. reconcile/recover-* komutu yalnız desteklediği operation ve aynı server/job kimliğiyle, gerekli açık onaydan sonra çalışır. Generic force-success yok. Job kayıtları/attempt budget/evidence silinmez. Unknown/lost-ack önce inspect; kör replay yok. Background backup recovery'nin startup'a bağlı olduğu varsayılmaz; 9 Ekim audit'inde açık bulundu.
 
+CrowdSec kurulumunda (`system.service.install`, `serviceId: crowdsec`) `recover-service-mutation` makbuz ve kimlik denetiminden sonra durum özeti yerine canlı koruma kanıtıyla kapanır: mevcut politikadaki paketler kurulu, birimler `active`, engelleyici karar çekiyor ve güvenlik duvarı kuralları yerinde; kanıt yoksa iş `running` kalır (`job_service_receipt_recovery_crowdsec_not_protecting`). Diğer hizmetlerde ve `restart` makbuzlarında özet denetimi aynen geçerlidir.
+
 Local identity kontrolü: local-runtime.mjs validate <server-uuid>. Create/migration öncesi doğrulanmış backup zorunlu; create --backup-dir /var/backups/yunpanel/migration-<timestamp> --confirm. Legacy ownership veya host ID canlı kayıtta tahmin edilmez. Passenger cutover health-gated; direct-systemd rollback kabul edilmeden kaldırılmaz.
 
 ## Secret anahtarı ve servisler

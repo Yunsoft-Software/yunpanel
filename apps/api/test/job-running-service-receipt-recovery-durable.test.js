@@ -136,3 +136,146 @@ for (const scenario of [
     else assert.equal(terminal.result.action, 'restart');
   });
 }
+
+function crowdsecState({ ipsetVersion = '7.19-1ubuntu2', bouncerState = 'active' } = {}) {
+  const unit = (name, activeState) => ({
+    unit: name,
+    loadState: 'loaded',
+    activeState,
+    subState: activeState === 'active' ? 'running' : 'dead',
+    unitFileState: 'enabled',
+    inspectionError: false,
+  });
+  return {
+    id: 'crowdsec',
+    installed: ipsetVersion !== null,
+    active: bouncerState === 'active',
+    packages: [
+      { packageName: 'crowdsec', installed: true, version: '1.4.6-6ubuntu0.24.04.1' },
+      { packageName: 'crowdsec-firewall-bouncer', installed: true, version: '0.0.25-2' },
+      { packageName: 'ipset', installed: ipsetVersion !== null, version: ipsetVersion },
+    ],
+    units: [unit('crowdsec.service', 'active'), unit('crowdsec-firewall-bouncer.service', bouncerState)],
+    health: { status: bouncerState === 'active' ? 'ready' : 'inactive', configuration: 'valid' },
+  };
+}
+
+function phpMyAdminState(version) {
+  return {
+    id: 'phpmyadmin',
+    installed: true,
+    active: false,
+    packages: [
+      { packageName: 'phpmyadmin', installed: true, version },
+      { packageName: 'php-fpm', installed: true, version: '2:8.3+93ubuntu2' },
+      { packageName: 'php-mysql', installed: true, version: '2:8.3+93ubuntu2' },
+    ],
+    units: [],
+    health: { status: 'installed', configuration: 'valid' },
+  };
+}
+
+// Receipt written before the protection step: ipset not yet installed and the bouncer not yet enabled.
+const preProtectionCrowdsecState = () => crowdsecState({ ipsetVersion: null, bouncerState: 'inactive' });
+
+async function crowdsecInstallFixture(t, { writeReceipt = true } = {}) {
+  const fx = await fixture(t, OPERATIONS.SYSTEM_SERVICE_INSTALL, { serviceId: 'crowdsec' });
+  if (writeReceipt) {
+    await fx.receiptStore.write({
+      serverId: fx.server.id,
+      jobId: fx.jobId,
+      operation: OPERATIONS.SYSTEM_SERVICE_INSTALL,
+      serviceId: 'crowdsec',
+      changed: true,
+      state: preProtectionCrowdsecState(),
+    });
+  }
+  return fx;
+}
+
+function recoverWith(fx, { snapshot, bouncer }) {
+  return recoverRunningServiceReceiptMutation({
+    serverId: fx.server.id,
+    jobId: fx.jobId,
+    jobRegistry: fx.jobRegistry,
+    serviceStatus: stoppedConsumers,
+    loadJobContext: (id) => fx.contextReader.read(id),
+    readMutationReceipt: (serverId, jobId) => fx.receiptStore.read(serverId, jobId),
+    inspectServiceState: async () => snapshot,
+    inspectCrowdsec: async () => ({ bouncer }),
+  });
+}
+
+async function assertStillRunning(fx) {
+  const job = await fx.jobRegistry.getJob(fx.jobId);
+  assert.equal(job.status, 'running');
+  assert.equal(fx.jobRegistry.recovery().jobs[0].jobId, fx.jobId);
+}
+
+test('stale-digest CrowdSec install receipt closes the durable job on live pulling and enforcing protection', async (t) => {
+  const fx = await crowdsecInstallFixture(t);
+  const recovered = await recoverWith(fx, {
+    snapshot: crowdsecState(),
+    bouncer: { pulling: true, enforcing: true, coversForwardedTraffic: true, lastPullAt: '2026-11-29T10:00:00Z' },
+  });
+
+  assert.equal(recovered.status, 'succeeded');
+  assert.equal(recovered.reconciled, true);
+  assert.equal(fx.jobRegistry.recovery(), null);
+  assert.deepEqual(fx.jobRegistry.recoveryRecord().jobs, []);
+
+  const terminal = await fx.jobRegistry.getJob(fx.jobId);
+  assert.equal(terminal.status, 'succeeded');
+  assert.equal(terminal.result.id, 'crowdsec');
+  assert.equal(terminal.result.active, true);
+  assert.equal(terminal.result.changed, true);
+  assert.deepEqual(terminal.result.configurationResult, {
+    ready: true, pulling: true, changed: true, sideEffects: true, coversForwardedTraffic: true,
+  });
+});
+
+for (const bouncer of [{ pulling: false, enforcing: true }, { pulling: true, enforcing: false }]) {
+  test(`CrowdSec install recovery leaves the durable job running when pulling=${bouncer.pulling} enforcing=${bouncer.enforcing}`, async (t) => {
+    const fx = await crowdsecInstallFixture(t);
+    await assert.rejects(
+      recoverWith(fx, { snapshot: crowdsecState(), bouncer }),
+      { code: 'job_service_receipt_recovery_crowdsec_not_protecting' },
+    );
+    await assertStillRunning(fx);
+  });
+}
+
+test('CrowdSec install recovery without a receipt keeps the receipt requirement', async (t) => {
+  const fx = await crowdsecInstallFixture(t, { writeReceipt: false });
+  await assert.rejects(
+    recoverWith(fx, { snapshot: crowdsecState(), bouncer: { pulling: true, enforcing: true } }),
+    { code: 'job_service_receipt_recovery_receipt_missing' },
+  );
+  await assertStillRunning(fx);
+});
+
+test('phpMyAdmin install recovery still rejects a stale receipt digest', async (t) => {
+  const fx = await fixture(t, OPERATIONS.SYSTEM_SERVICE_INSTALL, { serviceId: 'phpmyadmin' });
+  await fx.receiptStore.write({
+    serverId: fx.server.id, jobId: fx.jobId, operation: OPERATIONS.SYSTEM_SERVICE_INSTALL,
+    serviceId: 'phpmyadmin', changed: true, state: phpMyAdminState('5.2.1+dfsg-2'),
+  });
+  await assert.rejects(
+    recoverWith(fx, { snapshot: phpMyAdminState('5.2.1+dfsg-3'), bouncer: { pulling: true, enforcing: true } }),
+    { code: 'job_service_receipt_recovery_evidence_not_satisfied' },
+  );
+  await assertStillRunning(fx);
+});
+
+test('CrowdSec restart recovery still rejects a stale receipt digest', async (t) => {
+  const fx = await fixture(t, OPERATIONS.SYSTEM_SERVICE_CONTROL, { serviceId: 'crowdsec', action: 'restart' });
+  await fx.receiptStore.write({
+    serverId: fx.server.id, jobId: fx.jobId, operation: OPERATIONS.SYSTEM_SERVICE_CONTROL,
+    serviceId: 'crowdsec', action: 'restart', state: crowdsecState({ ipsetVersion: '7.19-1ubuntu1' }),
+  });
+  await assert.rejects(
+    recoverWith(fx, { snapshot: crowdsecState(), bouncer: { pulling: true, enforcing: true } }),
+    { code: 'job_service_receipt_recovery_evidence_not_satisfied' },
+  );
+  await assertStillRunning(fx);
+});

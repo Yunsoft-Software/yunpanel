@@ -107,6 +107,44 @@ function requireReceiptStateDigest(receipt, snapshot, serviceId) {
   }
 }
 
+function isCrowdsecInstall(intent) {
+  return intent.operation === OPERATIONS.SYSTEM_SERVICE_INSTALL && intent.serviceId === 'crowdsec';
+}
+
+function crowdsecNotProtecting() {
+  return new JobRunningServiceReceiptRecoveryError(
+    'job_service_receipt_recovery_crowdsec_not_protecting',
+    'CrowdSec engelleyicisi çalışmıyor ya da güvenlik duvarı kuralları yok; iş çözülmeden bırakıldı',
+  );
+}
+
+/**
+ * The CrowdSec protection step legitimately changes the host after install (bouncer mode, ipset, drop-in) and the
+ * package policy changed between releases, so the receipt digest can never match. The receipt still proves that
+ * this job performed the install; completion instead requires live protection: every policy package installed,
+ * every unit active, and a firewall bouncer that both pulls decisions and enforces them (ipsets + DROP rule).
+ */
+async function requireCrowdsecProtection(inspectCrowdsec, snapshot, receipt) {
+  if (!installedServiceEvidence(snapshot, 'crowdsec')) throw crowdsecNotProtecting();
+  let status;
+  try {
+    status = await inspectCrowdsec();
+  } catch {
+    throw crowdsecNotProtecting();
+  }
+  if (status?.bouncer?.pulling !== true || status.bouncer.enforcing !== true) throw crowdsecNotProtecting();
+  // Booleans only: the bouncer key, API URL and raw command output never reach the job record.
+  return {
+    ready: true,
+    pulling: true,
+    changed: receipt.changed,
+    sideEffects: receipt.changed,
+    ...(typeof status.bouncer.coversForwardedTraffic === 'boolean'
+      ? { coversForwardedTraffic: status.bouncer.coversForwardedTraffic }
+      : {}),
+  };
+}
+
 export async function recoverRunningServiceReceiptMutation({
   serverId,
   jobId,
@@ -115,6 +153,7 @@ export async function recoverRunningServiceReceiptMutation({
   loadJobContext,
   readMutationReceipt,
   inspectServiceState,
+  inspectCrowdsec,
   inspect = inspectDurableJobRecovery,
   reconcile = reconcileCompletedJob,
 } = {}) {
@@ -128,6 +167,7 @@ export async function recoverRunningServiceReceiptMutation({
     || typeof loadJobContext !== 'function'
     || typeof readMutationReceipt !== 'function'
     || typeof inspectServiceState !== 'function'
+    || (inspectCrowdsec !== undefined && typeof inspectCrowdsec !== 'function')
     || typeof inspect !== 'function'
     || typeof reconcile !== 'function') {
     throw new JobRunningServiceReceiptRecoveryError('job_service_receipt_recovery_dependencies_invalid', 'Managed service receipt recovery dependencies are invalid');
@@ -180,20 +220,33 @@ export async function recoverRunningServiceReceiptMutation({
   }
   assertReceipt(receipt, identity, intent);
 
+  const crowdsecInstall = isCrowdsecInstall(intent);
+  if (crowdsecInstall && typeof inspectCrowdsec !== 'function') {
+    throw new JobRunningServiceReceiptRecoveryError('job_service_receipt_recovery_dependencies_invalid', 'Managed service receipt recovery dependencies are invalid');
+  }
+
   let snapshot;
   try {
     snapshot = await inspectServiceState(intent.serviceId);
-  } catch {
+  } catch (error) {
+    // The shared recovery inspector refuses an active bouncer that does not pull decisions.
+    if (crowdsecInstall && error?.code === 'job_recovery_crowdsec_bouncer_not_pulling') throw crowdsecNotProtecting();
     throw new JobRunningServiceReceiptRecoveryError('job_service_receipt_recovery_evidence_failed', 'Managed service host state could not be inspected');
   }
-  const evidence = installedServiceEvidence(snapshot, intent.serviceId);
-  if (!evidence) {
-    throw new JobRunningServiceReceiptRecoveryError('job_service_receipt_recovery_evidence_not_satisfied', 'Managed service host state no longer satisfies the completed mutation');
+  let result;
+  if (crowdsecInstall) {
+    const configurationResult = await requireCrowdsecProtection(inspectCrowdsec, snapshot, receipt);
+    result = { ...snapshot, changed: receipt.changed, configurationResult };
+  } else {
+    const evidence = installedServiceEvidence(snapshot, intent.serviceId);
+    if (!evidence) {
+      throw new JobRunningServiceReceiptRecoveryError('job_service_receipt_recovery_evidence_not_satisfied', 'Managed service host state no longer satisfies the completed mutation');
+    }
+    requireReceiptStateDigest(receipt, evidence, intent.serviceId);
+    result = intent.operation === OPERATIONS.SYSTEM_SERVICE_INSTALL
+      ? { ...evidence, changed: receipt.changed }
+      : { ...evidence, action: 'restart' };
   }
-  requireReceiptStateDigest(receipt, evidence, intent.serviceId);
-  const result = intent.operation === OPERATIONS.SYSTEM_SERVICE_INSTALL
-    ? { ...evidence, changed: receipt.changed }
-    : { ...evidence, action: 'restart' };
 
   let begun;
   try {
@@ -241,7 +294,9 @@ export async function recoverRunningServiceReceiptMutation({
     serviceId: intent.serviceId,
     action: intent.action,
     status: 'succeeded',
-    recoveryMethod: 'verified_managed_service_receipt_and_state',
+    recoveryMethod: crowdsecInstall
+      ? 'verified_managed_service_receipt_and_crowdsec_protection'
+      : 'verified_managed_service_receipt_and_state',
     reconciled: true,
   });
 }
@@ -254,4 +309,5 @@ export const jobRunningServiceReceiptRecoveryInternals = Object.freeze({
   assertReceipt,
   installedServiceEvidence,
   requireReceiptStateDigest,
+  requireCrowdsecProtection,
 });

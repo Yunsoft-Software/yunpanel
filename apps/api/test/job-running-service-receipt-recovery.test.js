@@ -54,18 +54,44 @@ function phpMyAdminState(version = '5.2.1+dfsg-3') {
   };
 }
 
+function crowdsecState({ ipsetVersion = '7.19-1ubuntu2', bouncerState = 'active' } = {}) {
+  const unit = (name, activeState) => ({
+    unit: name,
+    loadState: 'loaded',
+    activeState,
+    subState: activeState === 'active' ? 'running' : 'dead',
+    unitFileState: 'enabled',
+    inspectionError: false,
+  });
+  return {
+    id: 'crowdsec',
+    installed: ipsetVersion !== null,
+    active: bouncerState === 'active',
+    packages: [
+      { packageName: 'crowdsec', installed: true, version: '1.4.6-6ubuntu0.24.04.1' },
+      { packageName: 'crowdsec-firewall-bouncer', installed: true, version: '0.0.25-2' },
+      { packageName: 'ipset', installed: ipsetVersion !== null, version: ipsetVersion },
+    ],
+    units: [unit('crowdsec.service', 'active'), unit('crowdsec-firewall-bouncer.service', bouncerState)],
+    health: { status: bouncerState === 'active' ? 'ready' : 'inactive', configuration: 'valid' },
+  };
+}
+
 function fixture({
   operation = OPERATIONS.SYSTEM_SERVICE_INSTALL,
   action = null,
   receipt = undefined,
   snapshot = undefined,
   serviceId = 'nginx',
+  recordedState: recordedStateOverride = undefined,
+  crowdsecStatus = { bouncer: { pulling: true, enforcing: true, coversForwardedTraffic: false } },
 } = {}) {
   const events = [];
+  const completed = [];
   let status = 'running';
-  const recordedState = serviceId === 'roundcube'
+  const recordedState = recordedStateOverride ?? (serviceId === 'roundcube'
     ? roundcubeState()
-    : serviceId === 'phpmyadmin' ? phpMyAdminState() : activeState();
+    : serviceId === 'phpmyadmin' ? phpMyAdminState() : serviceId === 'crowdsec' ? crowdsecState() : activeState());
   const defaultReceipt = operation === OPERATIONS.SYSTEM_SERVICE_INSTALL
     ? { serverId, jobId, operation, serviceId, action: null, changed: true, stateDigest: managedServiceStateDigest(recordedState, serviceId) }
     : { serverId, jobId, operation, serviceId, action: 'restart', changed: null, stateDigest: managedServiceStateDigest(recordedState, serviceId) };
@@ -83,6 +109,7 @@ function fixture({
     },
     async complete(input) {
       events.push('complete');
+      completed.push(input);
       status = input.status;
       return { id: jobId, serverId, status, operation, resourceType: 'system', resourceId: serverId, result: input.result };
     },
@@ -93,6 +120,7 @@ function fixture({
   };
   return {
     events,
+    completed,
     options: {
       serverId,
       jobId,
@@ -111,7 +139,13 @@ function fixture({
       },
       inspectServiceState: async () => {
         events.push('evidence');
+        if (snapshot instanceof Error) throw snapshot;
         return snapshot === undefined ? recordedState : snapshot;
+      },
+      inspectCrowdsec: async () => {
+        events.push('crowdsec');
+        if (crowdsecStatus instanceof Error) throw crowdsecStatus;
+        return crowdsecStatus;
       },
       reconcile: async () => {
         events.push('reconcile');
@@ -179,4 +213,74 @@ test('start and stop controls cannot use receipt-backed restart recovery', async
     await assert.rejects(recoverRunningServiceReceiptMutation(fx.options), { code: 'job_service_receipt_recovery_operation_unsupported' });
     assert.deepEqual(fx.events, ['get', 'context']);
   }
+});
+
+// Receipt recorded before the protection step: ipset missing (old package policy) and the bouncer not yet enabled.
+const preProtectionCrowdsecState = () => crowdsecState({ ipsetVersion: null, bouncerState: 'inactive' });
+
+test('CrowdSec install receipt with a stale digest closes on live pulling and enforcing protection', async () => {
+  const fx = fixture({ serviceId: 'crowdsec', recordedState: preProtectionCrowdsecState(), snapshot: crowdsecState() });
+  const result = await recoverRunningServiceReceiptMutation(fx.options);
+  assert.equal(result.serviceId, 'crowdsec');
+  assert.equal(result.status, 'succeeded');
+  assert.equal(result.recoveryMethod, 'verified_managed_service_receipt_and_crowdsec_protection');
+  assert.deepEqual(fx.events, ['get', 'context', 'receipt', 'evidence', 'crowdsec', 'begin', 'complete', 'reconcile', 'ack']);
+  assert.equal(fx.completed[0].result.changed, true);
+  assert.deepEqual(fx.completed[0].result.configurationResult, {
+    ready: true, pulling: true, changed: true, sideEffects: true, coversForwardedTraffic: false,
+  });
+});
+
+for (const bouncer of [
+  { pulling: false, enforcing: true },
+  { pulling: true, enforcing: false },
+  { pulling: true },
+]) {
+  test(`CrowdSec install recovery refuses a bouncer with pulling=${bouncer.pulling} enforcing=${bouncer.enforcing}`, async () => {
+    const fx = fixture({
+      serviceId: 'crowdsec', recordedState: preProtectionCrowdsecState(), snapshot: crowdsecState(), crowdsecStatus: { bouncer },
+    });
+    await assert.rejects(recoverRunningServiceReceiptMutation(fx.options), { code: 'job_service_receipt_recovery_crowdsec_not_protecting' });
+    assert.deepEqual(fx.events, ['get', 'context', 'receipt', 'evidence', 'crowdsec']);
+  });
+}
+
+test('CrowdSec install recovery refuses missing packages, stopped units, failing inspectors and a non-pulling active bouncer', async () => {
+  const notPulling = Object.assign(new Error('not pulling'), { code: 'job_recovery_crowdsec_bouncer_not_pulling' });
+  for (const input of [
+    { snapshot: preProtectionCrowdsecState(), events: ['get', 'context', 'receipt', 'evidence'] },
+    { snapshot: crowdsecState({ bouncerState: 'inactive' }), events: ['get', 'context', 'receipt', 'evidence'] },
+    { snapshot: notPulling, events: ['get', 'context', 'receipt', 'evidence'] },
+    { snapshot: crowdsecState(), crowdsecStatus: new Error('cscli failed'), events: ['get', 'context', 'receipt', 'evidence', 'crowdsec'] },
+  ]) {
+    const fx = fixture({ serviceId: 'crowdsec', recordedState: preProtectionCrowdsecState(), ...input });
+    await assert.rejects(recoverRunningServiceReceiptMutation(fx.options), { code: 'job_service_receipt_recovery_crowdsec_not_protecting' });
+    assert.deepEqual(fx.events, input.events);
+  }
+});
+
+test('CrowdSec install recovery requires the injected protection inspector', async () => {
+  const fx = fixture({ serviceId: 'crowdsec', snapshot: crowdsecState() });
+  delete fx.options.inspectCrowdsec;
+  await assert.rejects(recoverRunningServiceReceiptMutation(fx.options), { code: 'job_service_receipt_recovery_dependencies_invalid' });
+  assert.deepEqual(fx.events, ['get', 'context', 'receipt']);
+});
+
+test('CrowdSec install recovery still requires the receipt', async () => {
+  const fx = fixture({ serviceId: 'crowdsec', receipt: null, snapshot: crowdsecState() });
+  await assert.rejects(recoverRunningServiceReceiptMutation(fx.options), { code: 'job_service_receipt_recovery_receipt_missing' });
+  assert.deepEqual(fx.events, ['get', 'context', 'receipt']);
+});
+
+test('CrowdSec restart receipts and other installs keep the state digest check', async () => {
+  const restart = fixture({
+    operation: OPERATIONS.SYSTEM_SERVICE_CONTROL, action: 'restart', serviceId: 'crowdsec',
+    recordedState: crowdsecState({ ipsetVersion: '7.19-1ubuntu1' }), snapshot: crowdsecState(),
+  });
+  await assert.rejects(recoverRunningServiceReceiptMutation(restart.options), { code: 'job_service_receipt_recovery_evidence_not_satisfied' });
+  assert.deepEqual(restart.events, ['get', 'context', 'receipt', 'evidence']);
+
+  const phpMyAdmin = fixture({ serviceId: 'phpmyadmin', recordedState: phpMyAdminState('5.2.1+dfsg-2'), snapshot: phpMyAdminState() });
+  await assert.rejects(recoverRunningServiceReceiptMutation(phpMyAdmin.options), { code: 'job_service_receipt_recovery_evidence_not_satisfied' });
+  assert.deepEqual(phpMyAdmin.events, ['get', 'context', 'receipt', 'evidence']);
 });

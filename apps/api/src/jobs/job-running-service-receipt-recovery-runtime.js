@@ -83,6 +83,7 @@ export async function runRunningServiceReceiptRecoveryFromStores({
     loadJobContext: (id) => contextReader.read(id),
     readMutationReceipt: (receiptServerId, receiptJobId) => receiptStore.read(receiptServerId, receiptJobId),
     inspectServiceState: (serviceId) => inspectServiceStateForRecovery(manager, crowdsecInspector, serviceId),
+    inspectCrowdsec: () => crowdsecInspector.inspectCrowdsec(),
   });
   return Object.freeze({ ...result, statePaths: paths });
 }
