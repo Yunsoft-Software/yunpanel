@@ -155,3 +155,4 @@ export {
   discoverAppliedTrafficVhosts,
 } from './website-traffic-enforcer.js';
 export { inspectNativeDiskQuotaSupport } from './disk-quota-capability.js';
+export { createNginxLoginProtectionManager, NginxLoginProtectionError } from './nginx-login-protection-manager.js';

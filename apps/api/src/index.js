@@ -38,6 +38,7 @@ import {
   inspectNativeDiskQuotaSupport,
   inspectNginx,
 } from '@yunpanel/host-runtime';
+import { createNginxLoginProtectionManager } from '@yunpanel/host-runtime';
 import { createCustomerDatabaseQuotaCoordinator } from './hosting/customer-quotas.js';
 import { createWebsiteTrafficCoordinator } from './websites/website-traffic-coordinator.js';
 import { createApp, API_VERSION } from './http/app.js';
@@ -1684,6 +1685,17 @@ const renewalScheduler = startCertificateRenewalScheduler({
   intervalMs: certificateRenewalIntervalMs,
   renewBeforeMs: certificateRenewBeforeMs,
 });
+if (process.platform === 'linux' && Boolean(localRuntime)) {
+  try {
+    await createNginxLoginProtectionManager({
+      configPath: process.env.YUNPANEL_NGINX_LOGIN_PROTECTION_CONF || undefined,
+      nginxManager,
+    }).apply();
+  } catch (error) {
+    const code = typeof error?.code === 'string' ? error.code : 'nginx_login_protection_startup_failed';
+    console.warn(`[yunpanel-api] nginx login protection skipped code=${code}`);
+  }
+}
 let websiteTrafficTimer = null;
 if (process.platform === 'linux' && Boolean(localRuntime)) {
   ensureLinuxTrafficEnforcer();
