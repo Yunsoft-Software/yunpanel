@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -38,6 +38,7 @@ async function createHost({
   bouncerPulls = true,
   scenarioInstalled = true,
   reloadFails = false,
+  managerOptions = {},
 } = {}) {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'yp-crowdsec-protection-'));
   const configPath = path.join(dir, 'config.yaml');
@@ -58,6 +59,7 @@ async function createHost({
   const bouncers = new Map(Object.entries(registered).map(([name, key]) => [name, { key, lastPull: null, revoked: false }]));
   const calls = [];
   const issuedKeys = [];
+  let reloadFailing = reloadFails;
 
   async function bouncerReadsConfig() {
     if (!bouncerPulls) return;
@@ -100,7 +102,7 @@ async function createHost({
       return { stdout: '' };
     }
     if (file === '/usr/bin/systemctl' && args.join(' ') === 'reload crowdsec.service') {
-      if (reloadFails) throw Object.assign(new Error('reload failed'), { stderr: 'Job for crowdsec.service failed' });
+      if (reloadFailing) throw Object.assign(new Error('reload failed'), { stderr: 'Job for crowdsec.service failed' });
       return { stdout: '' };
     }
     if (file === '/usr/bin/systemctl' && (args[0] === 'enable' || args[0] === 'restart')) {
@@ -119,10 +121,12 @@ async function createHost({
     sleepFn: async (ms) => { clock += ms; },
     pullTimeoutMs: 60_000,
     pollIntervalMs: 2_000,
+    ...managerOptions,
   });
   return {
     dir, configPath, bouncerConfigPath, scenariosDir, scenarioPath, manager, calls, bouncers, issuedKeys,
     advanceClock: (ms) => { clock += ms; },
+    setReloadFails: (value) => { reloadFailing = value; },
     readLocal: () => readFile(`${bouncerConfigPath}.local`, 'utf8'),
     readId: () => readFile(`${bouncerConfigPath}.id`, 'utf8'),
     cleanup: () => rm(dir, { recursive: true, force: true }),
@@ -478,13 +482,95 @@ test('the scenario is installed once with a single CrowdSec reload and left unto
   assert.equal(await readFile(host.scenarioPath, 'utf8'), await scenarioText());
 });
 
-test('a failed CrowdSec reload after a scenario change fails the step with a code only', async (t) => {
+const scenarioReloads = (calls) => commandsOf(calls).filter((entry) => entry === 'systemctl reload crowdsec.service');
+
+test('a failed CrowdSec reload removes a newly installed scenario, fails with a code only, and the next run retries', async (t) => {
   const host = await createHost({ scenarioInstalled: false, reloadFails: true });
   t.after(host.cleanup);
   const captured = await captureConsole(() => host.manager.ensureFirewallBouncer());
   assert.ok(captured.error instanceof CrowdsecProtectionError);
   assert.equal(captured.error.code, 'crowdsec_scenario_reload_failed');
   assert.equal(captured.error.message.includes('Job for'), false);
+  assertNoSecret([PACKAGE_KEY], captured, host.calls);
+  // A file that CrowdSec could not load must not stay on disk: its config test also runs before every start.
+  assert.deepEqual(await readdir(host.scenariosDir), []);
+  assert.equal(scenarioReloads(host.calls).length, 1);
+
+  host.setReloadFails(false);
+  host.calls.length = 0;
+  const second = await host.manager.ensureFirewallBouncer();
+  assert.equal(second.scenario.changed, true);
+  assert.equal(scenarioReloads(host.calls).length, 1);
+  assert.equal(await readFile(host.scenarioPath, 'utf8'), await scenarioText());
+  assert.deepEqual(await readdir(host.scenariosDir), [WORDPRESS_LOGIN_SCENARIO.fileName]);
+});
+
+test('a failed CrowdSec reload puts the previous scenario back, and the next run rewrites and reloads once more', async (t) => {
+  const host = await createHost({ reloadFails: true });
+  t.after(host.cleanup);
+  const previous = (await scenarioText()).replace('capacity: 10', 'capacity: 99');
+  await writeFile(host.scenarioPath, previous, { mode: 0o644 });
+  const captured = await captureConsole(() => host.manager.ensureFirewallBouncer());
+  assert.equal(captured.error?.code, 'crowdsec_scenario_reload_failed');
+  assert.equal(captured.error.message.includes('Job for'), false);
+  assertNoSecret([PACKAGE_KEY], captured, host.calls);
+  assert.equal(await readFile(host.scenarioPath, 'utf8'), previous);
+  assert.equal((await stat(host.scenarioPath)).mode & 0o777, 0o644);
+  assert.deepEqual(await readdir(host.scenariosDir), [WORDPRESS_LOGIN_SCENARIO.fileName]);
+  assert.equal(scenarioReloads(host.calls).length, 1);
+
+  host.setReloadFails(false);
+  host.calls.length = 0;
+  const second = await host.manager.ensureFirewallBouncer();
+  assert.equal(second.scenario.changed, true);
+  assert.equal(scenarioReloads(host.calls).length, 1);
+  assert.equal(await readFile(host.scenarioPath, 'utf8'), await scenarioText());
+  assert.deepEqual(await readdir(host.scenariosDir), [WORDPRESS_LOGIN_SCENARIO.fileName]);
+});
+
+test('a scenario that cannot be put back after a failed reload fails with a code only', async (t) => {
+  let scenarioRenames = 0;
+  const host = await createHost({
+    reloadFails: true,
+    managerOptions: {
+      renameFn: async (from, to) => {
+        if (path.basename(to) === WORDPRESS_LOGIN_SCENARIO.fileName) {
+          scenarioRenames += 1;
+          if (scenarioRenames === 2) throw Object.assign(new Error('EIO: i/o error, rename /etc/crowdsec/scenarios'), { code: 'EIO' });
+        }
+        return rename(from, to);
+      },
+    },
+  });
+  t.after(host.cleanup);
+  await writeFile(host.scenarioPath, (await scenarioText()).replace('capacity: 10', 'capacity: 99'), { mode: 0o644 });
+  const captured = await captureConsole(() => host.manager.ensureFirewallBouncer());
+  assert.ok(captured.error instanceof CrowdsecProtectionError);
+  assert.equal(captured.error.code, 'crowdsec_scenario_restore_failed');
+  assert.equal(scenarioRenames, 2);
+  const surface = `${captured.error.message}\n${JSON.stringify(captured.error)}\n${captured.lines.join('\n')}`;
+  assert.equal(surface.includes('EIO'), false);
+  assert.equal(surface.includes('Job for'), false);
+  assertNoSecret([PACKAGE_KEY], captured, host.calls);
+  assert.equal((await readdir(host.scenariosDir)).some((name) => name.endsWith('.tmp')), false);
+});
+
+test('a newly installed scenario that cannot be removed after a failed reload fails with a code only', async (t) => {
+  const host = await createHost({
+    scenarioInstalled: false,
+    reloadFails: true,
+    managerOptions: {
+      rmFn: async (target, options) => {
+        if (path.basename(target) === WORDPRESS_LOGIN_SCENARIO.fileName) throw Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
+        return rm(target, options);
+      },
+    },
+  });
+  t.after(host.cleanup);
+  const captured = await captureConsole(() => host.manager.ensureFirewallBouncer());
+  assert.equal(captured.error?.code, 'crowdsec_scenario_restore_failed');
+  const surface = `${captured.error.message}\n${JSON.stringify(captured.error)}\n${captured.lines.join('\n')}`;
+  assert.equal(surface.includes('EACCES'), false);
   assertNoSecret([PACKAGE_KEY], captured, host.calls);
 });
 
