@@ -21,19 +21,26 @@ export const WORDPRESS_LOGIN_SCENARIO = Object.freeze({
 export const DEFAULT_FIREWALL_BOUNCER_NAME = 'yunpanel-firewall';
 export const DEFAULT_LOCAL_API_URL = 'http://127.0.0.1:8080/';
 export const DEFAULT_PULL_MAX_AGE_MS = 10 * 60 * 1000;
-/** Package defaults of crowdsec-firewall-bouncer 0.0.25 (Ubuntu 24.04): own tables, input hook only. */
+/**
+ * crowdsec-firewall-bouncer 0.0.25 (Ubuntu 24.04) runs in iptables mode: its nftables backend writes IPv4
+ * set elements byte-reversed. Set names are the package defaults; INPUT is always protected and Docker's
+ * DOCKER-USER chain is added when it exists, so ports published by Docker are covered too.
+ */
 export const FIREWALL_BOUNCER_LAYOUT = Object.freeze({
-  mode: 'nftables',
-  tables: Object.freeze({ ipv4: 'crowdsec', ipv6: 'crowdsec6' }),
-  hooks: Object.freeze(['input']),
-  coversForwardedTraffic: false,
+  mode: 'iptables',
+  ipsets: Object.freeze({ ipv4: 'crowdsec-blacklists', ipv6: 'crowdsec6-blacklists' }),
+  inputChain: 'INPUT',
+  dockerChain: 'DOCKER-USER',
 });
+export const IPTABLES_PATH = '/usr/sbin/iptables';
+export const IPSET_PATH = '/usr/sbin/ipset';
 
 const DEFAULT_LISTEN_URI = '127.0.0.1:8080';
 const BOUNCER_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$/;
 const API_KEY_RE = /^[A-Za-z0-9+/=_.-]{16,512}$/;
 const LISTEN_URI_RE = /^(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]{1,253}):([0-9]{1,5})$/;
-const MANAGED_LOCAL_KEYS = new Set(['mode', 'api_key', 'api_url']);
+const MANAGED_LOCAL_KEYS = new Set(['mode', 'api_key', 'api_url', 'iptables_chains']);
+const CHAIN_NAME_RE = /^[A-Za-z0-9_-]{1,28}$/;
 const GO_ZERO_TIME_PREFIX = '0001-01-01';
 const BACKUP_MARKER = '.yunpanel-backup-';
 
@@ -120,13 +127,49 @@ function parseTopLevel(text) {
   return values;
 }
 
-function renderLocalOverride(previousText, { apiKey, apiUrl }) {
+/** A block sequence may sit at the key's own indentation (`key:\n- a`); it still belongs to that key. */
+const isColumnZeroSequenceItem = (line) => /^-(\s|$)/.test(line);
+
+/**
+ * Reads a top-level YAML list written as a block sequence (indented or not) or a flow sequence of plain
+ * chain names. Returns null when the key is absent and false for a repeated key or any other form.
+ */
+function readTopLevelList(text, key) {
+  const lines = String(text ?? '').split(/\r?\n/);
+  let items = null;
+  for (let index = 0; index < lines.length; index += 1) {
+    const match = lines[index].match(/^([A-Za-z0-9_.-]+)\s*:(.*)$/);
+    if (!match || match[1] !== key) continue;
+    if (items !== null) return false;
+    const inline = stripComment(match[2]).trim();
+    if (inline) {
+      const flow = inline.match(/^\[(.*)\]$/);
+      if (!flow) return false;
+      items = flow[1].trim() ? flow[1].split(',').map((item) => unquote(item)) : [];
+      continue;
+    }
+    items = [];
+    while (index + 1 < lines.length) {
+      const line = stripComment(lines[index + 1]).replace(/\s+$/, '');
+      if (line.trim()) {
+        const item = line.match(/^\s*-\s+(.+)$/);
+        if (!item || (!/^\s/.test(line) && !isColumnZeroSequenceItem(line))) break;
+        items.push(unquote(item[1]));
+      }
+      index += 1;
+    }
+  }
+  if (items === null) return null;
+  return items.every((item) => CHAIN_NAME_RE.test(item)) ? items : false;
+}
+
+function renderLocalOverride(previousText, { apiKey, apiUrl, chains }) {
   const preserved = [];
   let skippingManagedBlock = false;
   for (const rawLine of String(previousText ?? '').split(/\r?\n/)) {
     const topLevel = rawLine.match(/^([A-Za-z0-9_.-]+)\s*:/);
     if (topLevel) skippingManagedBlock = MANAGED_LOCAL_KEYS.has(topLevel[1]);
-    else if (rawLine.trim() && !/^\s/.test(rawLine)) skippingManagedBlock = false;
+    else if (rawLine.trim() && !/^\s/.test(rawLine) && !isColumnZeroSequenceItem(rawLine)) skippingManagedBlock = false;
     if (skippingManagedBlock) continue;
     preserved.push(rawLine);
   }
@@ -134,7 +177,55 @@ function renderLocalOverride(previousText, { apiKey, apiUrl }) {
   while (preserved.length > 0 && !preserved[0].trim()) preserved.shift();
   const managed = [`mode: ${FIREWALL_BOUNCER_LAYOUT.mode}`, `api_key: ${apiKey}`];
   if (apiUrl) managed.push(`api_url: ${apiUrl}`);
+  // The `.local` override replaces the package's `iptables_chains: [INPUT]`, so the full list is written.
+  managed.push('iptables_chains:', ...chains.map((chain) => `  - ${chain}`));
   return `${[...managed, ...preserved].join('\n')}\n`;
+}
+
+/** `ipset list -n` prints one set name per line. */
+function parseIpsetNames(stdout) {
+  return new Set(String(stdout ?? '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean));
+}
+
+/** True when `iptables -S <chain>` lists exactly the bouncer's rule: drop sources found in the set. */
+function chainHasBlocklistRule(stdout, chain, setName) {
+  const expected = ['-A', chain, '-m', 'set', '--match-set', setName, 'src', '-j', 'DROP'].join(' ');
+  return String(stdout ?? '').split(/\r?\n/).some((line) => line.trim().split(/\s+/).join(' ') === expected);
+}
+
+/**
+ * Reads the kernel state the iptables backend manages. Never throws and never returns command output:
+ * a failing command counts as a missing set or rule. `DOCKER-USER` exists only when Docker is installed.
+ */
+export async function inspectFirewallEnforcement({
+  execFn = execFileSafe,
+  iptablesPath = IPTABLES_PATH,
+  ipsetPath = IPSET_PATH,
+  env = { ...process.env, LC_ALL: 'C' },
+} = {}) {
+  const read = async (file, args) => {
+    try {
+      const { stdout } = await execFn(file, args, { env, timeout: 30_000 });
+      return { ok: true, stdout: String(stdout ?? '') };
+    } catch {
+      return { ok: false, stdout: '' };
+    }
+  };
+  const { ipsets, inputChain, dockerChain } = FIREWALL_BOUNCER_LAYOUT;
+  const sets = await read(ipsetPath, ['list', '-n']);
+  const names = parseIpsetNames(sets.stdout);
+  const ipsetsPresent = sets.ok && names.has(ipsets.ipv4) && names.has(ipsets.ipv6);
+  const input = await read(iptablesPath, ['-S', inputChain]);
+  const docker = await read(iptablesPath, ['-S', dockerChain]);
+  const chains = [];
+  if (input.ok && chainHasBlocklistRule(input.stdout, inputChain, ipsets.ipv4)) chains.push(inputChain);
+  if (docker.ok && chainHasBlocklistRule(docker.stdout, dockerChain, ipsets.ipv4)) chains.push(dockerChain);
+  return Object.freeze({
+    ipsetsPresent,
+    dockerChainPresent: docker.ok,
+    chains: Object.freeze(chains),
+    enforcing: ipsetsPresent && chains.includes(inputChain),
+  });
 }
 
 function sanitizeBouncerName(value) {
@@ -183,11 +274,14 @@ export function createCrowdsecProtectionManager({
   rmFn = rm,
   mkdirFn = mkdir,
   readdirFn = readdir,
+  iptablesPath = IPTABLES_PATH,
+  ipsetPath = IPSET_PATH,
   nowFn = Date.now,
   sleepFn = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
   pullTimeoutMs = 60_000,
   pollIntervalMs = 2_000,
   pullMaxAgeMs = DEFAULT_PULL_MAX_AGE_MS,
+  ruleCheckAttempts = 3,
 } = {}) {
   const localPath = `${bouncerConfigPath}.local`;
   const idPath = `${bouncerConfigPath}.id`;
@@ -258,11 +352,11 @@ export function createCrowdsecProtectionManager({
    * Writes `.local` / `.id` when they changed. A registration made in this run is removed again when the
    * write fails, so no key exists only in CrowdSec. Older backups are pruned after a successful write.
    */
-  async function writeBouncerFiles({ name, localText, idText, apiKey, apiUrl, localChanged, registeredNow }) {
+  async function writeBouncerFiles({ name, localText, idText, apiKey, apiUrl, chains, localChanged, registeredNow }) {
     const idChanged = idText === null || idText.trim() !== name;
     const backups = [];
     try {
-      if (localChanged) backups.push(await backupAndWrite(localPath, localText, renderLocalOverride(localText, { apiKey, apiUrl })));
+      if (localChanged) backups.push(await backupAndWrite(localPath, localText, renderLocalOverride(localText, { apiKey, apiUrl, chains })));
       if (idChanged) backups.push(await backupAndWrite(idPath, idText, `${name}\n`));
     } catch (error) {
       if (registeredNow) await deleteRegistrationQuietly(name);
@@ -371,6 +465,29 @@ export function createCrowdsecProtectionManager({
     }
   }
 
+  /** INPUT always; DOCKER-USER when `iptables -S DOCKER-USER` succeeds (the chain exists with Docker). */
+  async function desiredChains() {
+    const { inputChain, dockerChain } = FIREWALL_BOUNCER_LAYOUT;
+    try {
+      await execFn(iptablesPath, ['-S', dockerChain], { env: commandEnv, timeout: 30_000 });
+      return Object.freeze([inputChain, dockerChain]);
+    } catch {
+      return Object.freeze([inputChain]);
+    }
+  }
+
+  /** A bouncer that pulls but did not create its sets and DROP rules blocks nothing. Bounded re-checks. */
+  async function waitForEnforcement(chains) {
+    for (let attempt = 1; ; attempt += 1) {
+      const state = await inspectFirewallEnforcement({ execFn, iptablesPath, ipsetPath, env: commandEnv });
+      if (state.ipsetsPresent && chains.every((chain) => state.chains.includes(chain))) return state;
+      if (attempt >= ruleCheckAttempts) {
+        throw new CrowdsecProtectionError('crowdsec_bouncer_rules_missing', 'Ağ engelleyicisinin güvenlik duvarı kuralları bulunamadı');
+      }
+      await sleepFn(pollIntervalMs);
+    }
+  }
+
   async function readExpectedApiUrl() {
     const configText = await readOptional(configPath);
     if (configText === null) throw new CrowdsecProtectionError('crowdsec_config_missing', 'CrowdSec yapılandırması bulunamadı');
@@ -381,7 +498,9 @@ export function createCrowdsecProtectionManager({
    * Verifies the firewall bouncer registration the Ubuntu package created (`.local` + `.id`) and repairs it
    * only when the key, mode or registration is missing. A registration that looks valid but never pulls
    * (the key in `.local` belongs to another registration) is registered again once under the same name.
-   * Also installs the packaged WordPress login scenario. Never returns or reports the API key.
+   * Also installs the packaged WordPress login scenario. The bouncer runs in iptables mode with the chain
+   * list written in full to `.local`; it is ready only when it pulls and its ipsets and DROP rules exist.
+   * Never returns or reports the API key.
    */
   async function ensureFirewallBouncer() {
     const apiUrl = await readExpectedApiUrl();
@@ -399,6 +518,10 @@ export function createCrowdsecProtectionManager({
     const registeredValid = listed && listedEntry.valid === true;
     const storedKey = local.get('api_key') ?? '';
     const keyPresent = API_KEY_RE.test(storedKey);
+    const chains = await desiredChains();
+    const storedChains = readTopLevelList(localText, 'iptables_chains');
+    const chainsValid = Array.isArray(storedChains)
+      && storedChains.length === chains.length && storedChains.every((chain, index) => chain === chains[index]);
 
     const needsRegistration = !storedName || !registeredValid || !keyPresent;
     const modeValid = local.get('mode') === FIREWALL_BOUNCER_LAYOUT.mode;
@@ -407,9 +530,9 @@ export function createCrowdsecProtectionManager({
     let apiKey = keyPresent ? storedKey : null;
     if (needsRegistration) apiKey = await registerBouncer(name, listed);
 
-    const localChanged = needsRegistration || !modeValid || !apiUrlValid;
+    const localChanged = needsRegistration || !modeValid || !apiUrlValid || !chainsValid;
     const idChanged = await writeBouncerFiles({
-      name, localText, idText, apiKey, apiUrl: desiredApiUrl, localChanged, registeredNow: needsRegistration,
+      name, localText, idText, apiKey, apiUrl: desiredApiUrl, chains, localChanged, registeredNow: needsRegistration,
     });
     apiKey = null;
 
@@ -422,10 +545,11 @@ export function createCrowdsecProtectionManager({
     } catch (error) {
       // A registration made in this run is not retried; neither are other failures.
       if (needsRegistration || error?.code !== 'crowdsec_bouncer_not_pulling') throw error;
-      await reregisterAfterPullTimeout(name, desiredApiUrl);
+      await reregisterAfterPullTimeout(name, desiredApiUrl, chains);
       reregistered = true;
       pull = await waitForPull(name);
     }
+    const enforcement = await waitForEnforcement(chains);
     const sideEffects = needsRegistration || reregistered || localChanged || idChanged || scenario.changed;
     return Object.freeze({
       applied: true,
@@ -437,9 +561,9 @@ export function createCrowdsecProtectionManager({
       bouncerName: name,
       apiUrl,
       mode: FIREWALL_BOUNCER_LAYOUT.mode,
-      tables: FIREWALL_BOUNCER_LAYOUT.tables,
-      hooks: FIREWALL_BOUNCER_LAYOUT.hooks,
-      coversForwardedTraffic: FIREWALL_BOUNCER_LAYOUT.coversForwardedTraffic,
+      ipsets: FIREWALL_BOUNCER_LAYOUT.ipsets,
+      chains,
+      coversForwardedTraffic: enforcement.chains.includes(FIREWALL_BOUNCER_LAYOUT.dockerChain),
       pulling: pull.pulling,
       lastPullAt: pull.lastPullAt,
       scenario,
@@ -451,13 +575,13 @@ export function createCrowdsecProtectionManager({
   }
 
   /** One repair for a registration that looked valid but did not pull within the wait: new key, same name. */
-  async function reregisterAfterPullTimeout(name, desiredApiUrl) {
+  async function reregisterAfterPullTimeout(name, desiredApiUrl, chains) {
     const localText = await readOptional(localPath);
     const idText = await readOptional(idPath);
     const listed = (await listBouncers()).some((entry) => entry.name === name);
     let apiKey = await registerBouncer(name, listed);
     await writeBouncerFiles({
-      name, localText, idText, apiKey, apiUrl: desiredApiUrl, localChanged: true, registeredNow: true,
+      name, localText, idText, apiKey, apiUrl: desiredApiUrl, chains, localChanged: true, registeredNow: true,
     });
     apiKey = null;
     await restartBouncer();
@@ -468,7 +592,10 @@ export function createCrowdsecProtectionManager({
 
 export const crowdsecProtectionInternals = Object.freeze({
   parseTopLevel,
+  readTopLevelList,
   renderLocalOverride,
+  parseIpsetNames,
+  chainHasBlocklistRule,
   sanitizeBouncerName,
   API_KEY_RE,
 });

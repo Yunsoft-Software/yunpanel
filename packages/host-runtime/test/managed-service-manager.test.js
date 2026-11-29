@@ -502,7 +502,7 @@ const FAIL2BAN_ENABLED = 'LoadState=loaded\nActiveState=active\nSubState=running
 
 function crowdsecHost({ fail2ban = FAIL2BAN_NOT_FOUND, installedAtStart = false } = {}) {
   const calls = [];
-  const installed = new Set(installedAtStart ? ['crowdsec', 'crowdsec-firewall-bouncer'] : []);
+  const installed = new Set(installedAtStart ? ['crowdsec', 'crowdsec-firewall-bouncer', 'ipset'] : []);
   const active = new Set();
   const run = async (file, args) => {
     calls.push([file, args]);
@@ -528,7 +528,8 @@ test('crowdsec catalog entry installs the engine and firewall bouncer from the d
   const crowdsec = managedServicePolicy.services.find((entry) => entry.id === 'crowdsec');
   assert.equal(crowdsec.label, 'CrowdSec saldırı koruması');
   assert.equal(crowdsec.category, 'security');
-  assert.deepEqual(crowdsec.packages, ['crowdsec', 'crowdsec-firewall-bouncer']);
+  // The bouncer runs in iptables mode, which needs the ipset tool from the same archive.
+  assert.deepEqual(crowdsec.packages, ['crowdsec', 'crowdsec-firewall-bouncer', 'ipset']);
   assert.deepEqual(crowdsec.units, ['crowdsec.service', 'crowdsec-firewall-bouncer.service']);
 });
 
@@ -570,7 +571,7 @@ test('crowdsec install starts the engine, then hands the bouncer to the protecti
   assert.equal(result.changed, true);
   assert.equal(result.configurationResult.pulling, true);
   assert.deepEqual(host.calls.find(([file, args]) => file === '/usr/bin/apt-get' && args[0] === 'install')?.[1], [
-    'install', '--yes', '--no-install-recommends', 'crowdsec', 'crowdsec-firewall-bouncer',
+    'install', '--yes', '--no-install-recommends', 'crowdsec', 'crowdsec-firewall-bouncer', 'ipset',
   ]);
 
   const rerun = await manager.install('crowdsec');
