@@ -101,6 +101,39 @@ test('receipt-backed service runtime refuses wrong host before recovery stores o
   assert.equal(managerFactories, 0);
 });
 
+test('receipt-backed service runtime injects the read-only CrowdSec protection inspector', async () => {
+  const calls = [];
+  const status = { bouncer: { pulling: true, enforcing: true } };
+  let forwarded;
+  await runRunningServiceReceiptRecoveryFromStores({
+    serverId,
+    jobId,
+    hostname,
+    cwd: '/',
+    serverRegistryFactory: () => ({ async init() {}, async getServer(id) { return { id, hostname }; } }),
+    jobRegistryFactory: () => ({}),
+    recoveryStoreFactory: () => ({}),
+    durableRegistryFactory: () => ({}),
+    contextReaderFactory: () => ({ read: async () => ({}) }),
+    receiptStoreFactory: () => ({ read: async () => ({}) }),
+    managedServiceManagerFactory: () => ({
+      async inspect() { calls.push(['service.inspect']); return {}; },
+      async install() { calls.push(['service.install']); throw new Error('recovery must not mutate'); },
+    }),
+    crowdsecInspectorFactory: () => ({
+      async inspectCrowdsec() { calls.push(['crowdsec.inspect']); return status; },
+      async ensureFirewallBouncer() { calls.push(['crowdsec.ensure']); throw new Error('recovery must not mutate'); },
+    }),
+    serviceStatus: async () => ({ apiActive: false, agentActive: false }),
+    recoverCommand: async (input) => {
+      forwarded = await input.inspectCrowdsec();
+      return {};
+    },
+  });
+  assert.equal(forwarded, status);
+  assert.deepEqual(calls, [['crowdsec.inspect']]);
+});
+
 function crowdsecSnapshot(bouncerState) {
   return {
     id: 'crowdsec',
