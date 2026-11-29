@@ -218,15 +218,53 @@ test('formatBouncerProtection stays unknown and hides the button when the state 
 test('formatProtectionInstallError shows Turkish text and never the raw host message', () => {
   assert.equal(formatProtectionInstallError({ code: 'managed_service_install_failed', message: 'The host service package could not be installed.' }),
     'Saldırı koruması paketleri kurulamadı.');
-  assert.equal(formatProtectionInstallError({ code: 'crowdsec_fail2ban_conflict' }),
-    'fail2ban etkin olduğu için saldırı koruması açılmadı. Önce fail2ban hizmetini kapatın.');
   assert.equal(formatProtectionInstallError({ code: 'crowdsec_bouncer_key_invalid', message: 'key=SECRET' }),
-    'Engelleyici hazırlanamadı. İşlem kaydını kontrol edin.');
+    'Ağ engelleyicisi CrowdSec\'e kaydedilemedi. CrowdSec hizmetinin çalıştığını kontrol edip tekrar deneyin.');
   for (const error of [
     { code: 'local_operation_failed', message: 'Local host operation failed. /usr/bin/cscli' },
+    { code: 'crowdsec_future_failure', message: 'api_key: SECRET' },
+    { code: 'job_failed', message: 'SECRET' },
     new Error('spawn /usr/bin/apt-get ENOENT'),
     null,
   ]) {
     assert.equal(formatProtectionInstallError(error), 'Saldırı koruması açılamadı. İşlem kaydını kontrol edin.');
+  }
+});
+
+const CROWDSEC_SERVICE_CHECK = 'CrowdSec hizmetinin çalıştığını kontrol edip tekrar deneyin.';
+const CROWDSEC_FILE_CHECK = 'Sunucudaki boş disk alanını ve dosya izinlerini kontrol edip tekrar deneyin.';
+const CROWDSEC_INSTALL_MESSAGES = Object.freeze({
+  crowdsec_fail2ban_conflict: 'Sunucuda fail2ban açık; iki engelleme sistemi aynı anda çalışamaz. Önce fail2ban\'ı kapatın.',
+  crowdsec_fail2ban_state_unknown: 'fail2ban açık mı kapalı mı doğrulanamadığı için saldırı koruması kurulmadı. fail2ban hizmetinin durumunu kontrol edip tekrar deneyin.',
+  crowdsec_bouncer_not_pulling: `Ağ engelleyicisi CrowdSec kararlarını çekmiyor; saldırılar tespit ediliyor ama engellenmiyor. ${CROWDSEC_SERVICE_CHECK}`,
+  crowdsec_protection_result_unverified: `Ağ engelleyicisinin CrowdSec kararlarını çektiği doğrulanamadı; saldırılar engellenmiyor olabilir. ${CROWDSEC_SERVICE_CHECK}`,
+  crowdsec_scenario_reload_failed: 'YunPanel saldırı senaryosu CrowdSec\'e yüklenemedi; önceki senaryo geri getirildi. CrowdSec hizmet kaydını kontrol edip tekrar deneyin.',
+  crowdsec_scenario_restore_failed: 'YunPanel saldırı senaryosu yüklenemedi ve önceki hali geri getirilemedi. CrowdSec yeniden başlatılmadan önce senaryo dosyası sunucuda kontrol edilmeli.',
+  crowdsec_scenario_write_failed: `YunPanel saldırı senaryosu CrowdSec'e yazılamadı. ${CROWDSEC_FILE_CHECK}`,
+  crowdsec_scenario_unreadable: `CrowdSec'teki mevcut YunPanel senaryosu okunamadı. ${CROWDSEC_FILE_CHECK}`,
+  crowdsec_scenario_source_missing: 'YunPanel saldırı senaryosu panel paketinde bulunamadı. YunPanel paketini yeniden kurup tekrar deneyin.',
+  crowdsec_scenario_source_unreadable: 'YunPanel saldırı senaryosu panel paketinde bulunamadı. YunPanel paketini yeniden kurup tekrar deneyin.',
+  crowdsec_config_missing: 'CrowdSec yapılandırması bulunamadı. CrowdSec paketini yeniden kurup tekrar deneyin.',
+  crowdsec_bouncer_config_unreadable: `CrowdSec veya ağ engelleyicisi yapılandırması okunamadı. ${CROWDSEC_FILE_CHECK}`,
+  crowdsec_api_address_invalid: 'CrowdSec yapılandırmasındaki yerel API adresi okunamadı. CrowdSec yapılandırmasını kontrol edip tekrar deneyin.',
+  crowdsec_bouncer_config_write_failed: `Ağ engelleyicisi yapılandırması yazılamadı. ${CROWDSEC_FILE_CHECK}`,
+  crowdsec_bouncer_backup_cleanup_failed: `Eski ağ engelleyicisi yapılandırma yedekleri temizlenemedi. ${CROWDSEC_FILE_CHECK}`,
+  crowdsec_bouncer_register_failed: `Ağ engelleyicisi CrowdSec'e kaydedilemedi. ${CROWDSEC_SERVICE_CHECK}`,
+  crowdsec_bouncer_key_invalid: `Ağ engelleyicisi CrowdSec'e kaydedilemedi. ${CROWDSEC_SERVICE_CHECK}`,
+  crowdsec_bouncer_delete_failed: `Geçersiz eski ağ engelleyicisi kaydı CrowdSec'ten kaldırılamadı. ${CROWDSEC_SERVICE_CHECK}`,
+  crowdsec_bouncer_list_failed: `CrowdSec'e kayıtlı engelleyiciler okunamadı. ${CROWDSEC_SERVICE_CHECK}`,
+  crowdsec_bouncer_list_invalid: `CrowdSec'e kayıtlı engelleyiciler okunamadı. ${CROWDSEC_SERVICE_CHECK}`,
+  crowdsec_bouncer_enable_failed: 'Ağ engelleyicisi hizmeti başlatılamadı. Hizmet kaydını kontrol edip tekrar deneyin.',
+  crowdsec_bouncer_restart_failed: 'Ağ engelleyicisi hizmeti başlatılamadı. Hizmet kaydını kontrol edip tekrar deneyin.',
+  crowdsec_protection_unavailable: 'Bu panel sürümü CrowdSec ağ engelleyicisini hazırlayamıyor. YunPanel\'i güncelleyip tekrar deneyin.',
+  crowdsec_protection_failed: 'CrowdSec ağ engelleyicisi hazırlanamadı. İşlem kaydını kontrol edip tekrar deneyin.',
+});
+
+test('formatProtectionInstallError gives each CrowdSec install code its own Turkish message, never the raw text', () => {
+  assert.equal(Object.keys(CROWDSEC_INSTALL_MESSAGES).length, 24);
+  for (const [code, message] of Object.entries(CROWDSEC_INSTALL_MESSAGES)) {
+    const shown = formatProtectionInstallError({ code, message: 'api_key: SECRET /etc/crowdsec/bouncers/private.yaml' });
+    assert.equal(shown, message, code);
+    assert.equal(/SECRET|\/etc\/crowdsec|api_key/.test(shown), false, code);
   }
 });
