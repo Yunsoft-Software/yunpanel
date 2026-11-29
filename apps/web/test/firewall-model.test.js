@@ -237,6 +237,7 @@ const CROWDSEC_INSTALL_MESSAGES = Object.freeze({
   crowdsec_fail2ban_conflict: 'Sunucuda fail2ban açık; iki engelleme sistemi aynı anda çalışamaz. Önce fail2ban\'ı kapatın.',
   crowdsec_fail2ban_state_unknown: 'fail2ban açık mı kapalı mı doğrulanamadığı için saldırı koruması kurulmadı. fail2ban hizmetinin durumunu kontrol edip tekrar deneyin.',
   crowdsec_bouncer_not_pulling: `Ağ engelleyicisi CrowdSec kararlarını çekmiyor; saldırılar tespit ediliyor ama engellenmiyor. ${CROWDSEC_SERVICE_CHECK}`,
+  crowdsec_bouncer_rules_missing: 'Ağ engelleyicisi kararları çekiyor ama güvenlik duvarı kuralları kurulamadı; saldırılar engellenmiyor. Engelleyici hizmet kaydını kontrol edip tekrar deneyin.',
   crowdsec_protection_result_unverified: `Ağ engelleyicisinin CrowdSec kararlarını çektiği doğrulanamadı; saldırılar engellenmiyor olabilir. ${CROWDSEC_SERVICE_CHECK}`,
   crowdsec_scenario_reload_failed: 'YunPanel saldırı senaryosu CrowdSec\'e yüklenemedi; önceki senaryo geri getirildi. CrowdSec hizmet kaydını kontrol edip tekrar deneyin.',
   crowdsec_scenario_restore_failed: 'YunPanel saldırı senaryosu yüklenemedi ve önceki hali geri getirilemedi. CrowdSec yeniden başlatılmadan önce senaryo dosyası sunucuda kontrol edilmeli.',
@@ -261,7 +262,7 @@ const CROWDSEC_INSTALL_MESSAGES = Object.freeze({
 });
 
 test('formatProtectionInstallError gives each CrowdSec install code its own Turkish message, never the raw text', () => {
-  assert.equal(Object.keys(CROWDSEC_INSTALL_MESSAGES).length, 24);
+  assert.equal(Object.keys(CROWDSEC_INSTALL_MESSAGES).length, 25);
   for (const [code, message] of Object.entries(CROWDSEC_INSTALL_MESSAGES)) {
     const shown = formatProtectionInstallError({ code, message: 'api_key: SECRET /etc/crowdsec/bouncers/private.yaml' });
     assert.equal(shown, message, code);

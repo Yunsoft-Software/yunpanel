@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { chmod, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { randomBytes, createHash } from 'node:crypto';
+import { isIP } from 'node:net';
 import { promisify } from 'node:util';
 import { renderNftablesConfig, nftablesTemplatePolicy } from '@yunpanel/config-templates';
 import {
@@ -8,6 +9,12 @@ import {
   inspectFirewallStatus,
   FirewallStatusInspectorError,
 } from './firewall-status-inspector.js';
+import {
+  crowdsecProtectionInternals,
+  FIREWALL_BOUNCER_LAYOUT,
+  IPSET_PATH,
+  IPTABLES_PATH,
+} from './crowdsec-protection-manager.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -692,10 +699,61 @@ export async function inspectDockerFirewall({
   });
 }
 
+/** A ban entry is a plain address or CIDR of the set's family; anything else is ignored. */
+function isBanEntry(value, family) {
+  const [address, prefix, extra] = String(value).split('/');
+  if (extra !== undefined || isIP(address) !== family) return false;
+  if (prefix === undefined) return true;
+  if (!/^\d{1,3}$/.test(prefix)) return false;
+  return Number(prefix) <= (family === 4 ? 32 : 128);
+}
+
+/**
+ * Parses `ipset list <set>`: the set exists when the output names it; members are the first column of the
+ * lines after `Members:` (`2.57.121.112 timeout 8933`). Header lines never count as members.
+ */
+export function parseIpsetMembers(stdout, setName, family) {
+  const lines = String(stdout ?? '').split(/\r?\n/);
+  const present = lines.some((line) => line.trim() === `Name: ${setName}`);
+  const members = new Set();
+  const membersAt = lines.findIndex((line) => line.trim() === 'Members:');
+  if (present && membersAt !== -1) {
+    for (const line of lines.slice(membersAt + 1)) {
+      const entry = line.trim().split(/\s+/)[0];
+      if (entry && isBanEntry(entry, family)) members.add(entry);
+    }
+  }
+  return Object.freeze({ present, members: Object.freeze([...members]) });
+}
+
+/** Reads the iptables-mode bouncer's ipsets and INPUT rule. A failing command counts as missing/empty. */
+async function inspectCrowdsecIpsets({ execFn, ipsetPath, iptablesPath }) {
+  const read = async (file, args) => {
+    try {
+      const { stdout } = await execFn(file, args);
+      return String(stdout ?? '');
+    } catch {
+      return '';
+    }
+  };
+  const { ipsets, inputChain } = FIREWALL_BOUNCER_LAYOUT;
+  const ipv4 = parseIpsetMembers(await read(ipsetPath, ['list', ipsets.ipv4]), ipsets.ipv4, 4);
+  const ipv6 = parseIpsetMembers(await read(ipsetPath, ['list', ipsets.ipv6]), ipsets.ipv6, 6);
+  const input = await read(iptablesPath, ['-S', inputChain]);
+  return Object.freeze({
+    present: ipv4.present && ipv6.present,
+    dropActive: crowdsecProtectionInternals.chainHasBlocklistRule(input, inputChain, ipsets.ipv4),
+    ipv4: ipv4.members,
+    ipv6: ipv6.members,
+  });
+}
+
 export async function inspectCrowdsecFirewall({
   execFn = execFileSafe,
   nftPath = '/usr/sbin/nft',
   systemctlPath = '/bin/systemctl',
+  ipsetPath = IPSET_PATH,
+  iptablesPath = IPTABLES_PATH,
 } = {}) {
   let liveRuleset = '';
   try {
@@ -715,17 +773,23 @@ export async function inspectCrowdsecFirewall({
 
   const hasCrowdsecTable = /table\s+(?:ip|ip6|inet)\s+crowdsec\b/i.test(liveRuleset);
   const hasCrowdsecSets = /set\s+crowdsec(?:6)?-blacklists/i.test(liveRuleset);
-  const ipv4Bans = extractSetElements(liveRuleset, 'crowdsec-blacklists');
-  const ipv6Bans = extractSetElements(liveRuleset, 'crowdsec6-blacklists');
+  // The bouncer runs in iptables mode: its bans live in ipsets, nft sets are merged when present.
+  const ipsetState = bouncerActive
+    ? await inspectCrowdsecIpsets({ execFn, ipsetPath, iptablesPath })
+    : Object.freeze({ present: false, dropActive: false, ipv4: [], ipv6: [] });
+  const ipv4Bans = [...new Set([...extractSetElements(liveRuleset, 'crowdsec-blacklists'), ...ipsetState.ipv4])];
+  const ipv6Bans = [...new Set([...extractSetElements(liveRuleset, 'crowdsec6-blacklists'), ...ipsetState.ipv6])];
 
   return Object.freeze({
     bouncerActive,
     hasCrowdsecTable,
     hasCrowdsecSets,
+    hasCrowdsecIpsets: ipsetState.present,
     bannedIpsCount: ipv4Bans.length + ipv6Bans.length,
     ipv4Bans: Object.freeze(ipv4Bans),
     ipv6Bans: Object.freeze(ipv6Bans),
     earlyDropActive: /ip\s+saddr\s+@crowdsec-blacklists\s+drop/i.test(liveRuleset),
+    ipsetDropActive: ipsetState.dropActive,
   });
 }
 
@@ -1051,6 +1115,8 @@ export function createNftablesManager({
   rmFn = rm,
   statFn = stat,
   execFn = execFileSafe,
+  ipsetPath = IPSET_PATH,
+  iptablesPath = IPTABLES_PATH,
 } = {}) {
   const initialPortInput = defaultSshPorts ?? sshPorts ?? defaultSshPort ?? sshPort
     ?? standardPorts?.ssh ?? nftablesTemplatePolicy.defaultSshPort ?? nftablesTemplatePolicy.standardPorts?.ssh;
@@ -1102,7 +1168,9 @@ export function createNftablesManager({
     }
     const rulesetMetadata = parseRulesetMetadata(liveRuleset, rulesetReadError);
     const dockerFirewall = await inspectDockerFirewall({ execFn, nftPath });
-    const crowdsecFirewall = await inspectCrowdsecFirewall({ execFn, nftPath, systemctlPath });
+    const crowdsecFirewall = await inspectCrowdsecFirewall({
+      execFn, nftPath, systemctlPath, ipsetPath, iptablesPath,
+    });
 
     const managedBoundary = Object.freeze({
       table: MANAGED_FIREWALL_TABLE,
@@ -1568,7 +1636,9 @@ export function createNftablesManager({
     checkSystemdService: checkService,
     parseRulesetMetadata,
     inspectDockerFirewall: () => inspectDockerFirewall({ execFn, nftPath }),
-    inspectCrowdsecFirewall: () => inspectCrowdsecFirewall({ execFn, nftPath, systemctlPath }),
+    inspectCrowdsecFirewall: () => inspectCrowdsecFirewall({
+      execFn, nftPath, systemctlPath, ipsetPath, iptablesPath,
+    }),
     verifyDockerCoexistence: (candidate, opts) => verifyDockerCoexistence(candidate, opts),
     verifyCrowdsecCoexistence: (candidate, opts) => verifyCrowdsecCoexistence(candidate, opts),
     inspectSshListeners: (opts) => inspectSshListeners({
@@ -1613,6 +1683,7 @@ export const nftablesManagerInternals = Object.freeze({
   detectTableNames,
   findNamedBlocks,
   extractSetElements,
+  parseIpsetMembers,
   preserveCrowdsecSetElements,
   sanitizeManagedRuleset,
   verifyDockerCoexistence,

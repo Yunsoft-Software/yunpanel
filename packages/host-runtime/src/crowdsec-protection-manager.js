@@ -33,7 +33,23 @@ export const FIREWALL_BOUNCER_LAYOUT = Object.freeze({
   dockerChain: 'DOCKER-USER',
 });
 export const IPTABLES_PATH = '/usr/sbin/iptables';
+export const IP6TABLES_PATH = '/usr/sbin/ip6tables';
 export const IPSET_PATH = '/usr/sbin/ipset';
+/**
+ * The packaged unit has `Restart=no` and no ordering against Docker: started before Docker on boot, the
+ * bouncer fails on the missing DOCKER-USER chain and stays down. Ordering only (no `Wants=`) and retries.
+ */
+export const CROWDSEC_FIREWALL_BOUNCER_DROP_IN_PATH = '/etc/systemd/system/crowdsec-firewall-bouncer.service.d/yunpanel.conf';
+export const FIREWALL_BOUNCER_DROP_IN = [
+  '# Managed by YunPanel: start after Docker (DOCKER-USER chain) and retry a failed start.',
+  '[Unit]',
+  'After=docker.service',
+  '',
+  '[Service]',
+  'Restart=on-failure',
+  'RestartSec=5s',
+  '',
+].join('\n');
 
 const DEFAULT_LISTEN_URI = '127.0.0.1:8080';
 const BOUNCER_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$/;
@@ -275,7 +291,9 @@ export function createCrowdsecProtectionManager({
   mkdirFn = mkdir,
   readdirFn = readdir,
   iptablesPath = IPTABLES_PATH,
+  ip6tablesPath = IP6TABLES_PATH,
   ipsetPath = IPSET_PATH,
+  bouncerUnitDropInPath = CROWDSEC_FIREWALL_BOUNCER_DROP_IN_PATH,
   nowFn = Date.now,
   sleepFn = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
   pullTimeoutMs = 60_000,
@@ -465,15 +483,35 @@ export function createCrowdsecProtectionManager({
     }
   }
 
-  /** INPUT always; DOCKER-USER when `iptables -S DOCKER-USER` succeeds (the chain exists with Docker). */
+  /**
+   * INPUT always; DOCKER-USER only when both `iptables -S DOCKER-USER` and `ip6tables -S DOCKER-USER`
+   * succeed. The bouncer applies the chain list to both families and cannot start when the IPv6 chain is
+   * missing (Docker with IPv6 off).
+   */
   async function desiredChains() {
     const { inputChain, dockerChain } = FIREWALL_BOUNCER_LAYOUT;
     try {
       await execFn(iptablesPath, ['-S', dockerChain], { env: commandEnv, timeout: 30_000 });
+      await execFn(ip6tablesPath, ['-S', dockerChain], { env: commandEnv, timeout: 30_000 });
       return Object.freeze([inputChain, dockerChain]);
     } catch {
       return Object.freeze([inputChain]);
     }
+  }
+
+  /** Installs the unit drop-in; writes and reloads systemd only when its content differs. */
+  async function ensureUnitDropIn() {
+    const current = await readOptional(bouncerUnitDropInPath);
+    if (current === FIREWALL_BOUNCER_DROP_IN) return false;
+    const writeError = { mode: 0o644, code: 'crowdsec_bouncer_config_write_failed', message: 'Ağ engelleyicisi hizmet ayarı yazılamadı' };
+    try {
+      await mkdirFn(path.dirname(bouncerUnitDropInPath), { recursive: true, mode: 0o755 });
+    } catch {
+      throw new CrowdsecProtectionError(writeError.code, writeError.message);
+    }
+    await atomicWrite(bouncerUnitDropInPath, FIREWALL_BOUNCER_DROP_IN, writeError);
+    await systemctl(['daemon-reload'], 'crowdsec_bouncer_enable_failed', 'Ağ engelleyicisi hizmet ayarı yüklenemedi');
+    return true;
   }
 
   /** A bouncer that pulls but did not create its sets and DROP rules blocks nothing. Bounded re-checks. */
@@ -500,11 +538,14 @@ export function createCrowdsecProtectionManager({
    * (the key in `.local` belongs to another registration) is registered again once under the same name.
    * Also installs the packaged WordPress login scenario. The bouncer runs in iptables mode with the chain
    * list written in full to `.local`; it is ready only when it pulls and its ipsets and DROP rules exist.
+   * Its systemd drop-in (after Docker, restart on failure) is installed before the bouncer is started.
    * Never returns or reports the API key.
    */
   async function ensureFirewallBouncer() {
     const apiUrl = await readExpectedApiUrl();
     const scenario = await ensureScenario();
+    // Before any (re)start in this run, so the bouncer is started with the ordering and restart policy.
+    const unitChanged = await ensureUnitDropIn();
     const desiredApiUrl = apiUrl === DEFAULT_LOCAL_API_URL ? null : apiUrl;
     const localText = await readOptional(localPath);
     const idText = await readOptional(idPath);
@@ -550,7 +591,7 @@ export function createCrowdsecProtectionManager({
       pull = await waitForPull(name);
     }
     const enforcement = await waitForEnforcement(chains);
-    const sideEffects = needsRegistration || reregistered || localChanged || idChanged || scenario.changed;
+    const sideEffects = needsRegistration || reregistered || localChanged || idChanged || scenario.changed || unitChanged;
     return Object.freeze({
       applied: true,
       ready: true,
