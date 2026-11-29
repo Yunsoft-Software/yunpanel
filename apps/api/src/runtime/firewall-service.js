@@ -332,6 +332,44 @@ export function computeFirewallImpact({
   });
 }
 
+const UNKNOWN_ATTACK_PROTECTION = Object.freeze({
+  state: 'unknown',
+  detecting: false,
+  engineInstalled: false,
+  engineActive: false,
+  bouncerInstalled: false,
+  bouncerActive: false,
+  bouncerPulling: false,
+  lastPullAt: null,
+  coversForwardedTraffic: false,
+});
+
+// Attack protection is "on" only when the CrowdSec engine runs and the network
+// bouncer is active and actually pulling decisions (T985 `bouncer.pulling`).
+function summarizeAttackProtection(inspected) {
+  if (!inspected || typeof inspected !== 'object' || Array.isArray(inspected)) return UNKNOWN_ATTACK_PROTECTION;
+  const engine = inspected.engine && typeof inspected.engine === 'object' ? inspected.engine : {};
+  const bouncer = inspected.bouncer && typeof inspected.bouncer === 'object' ? inspected.bouncer : {};
+  const engineInstalled = engine.installed === true;
+  const engineActive = engineInstalled && engine.active === true;
+  const bouncerActive = bouncer.active === true;
+  const bouncerPulling = bouncerActive && bouncer.pulling === true;
+  let state = 'off';
+  if (!engineInstalled) state = 'not_installed';
+  else if (engineActive && bouncerPulling) state = 'on';
+  return Object.freeze({
+    state,
+    detecting: engineActive,
+    engineInstalled,
+    engineActive,
+    bouncerInstalled: bouncer.installed === true,
+    bouncerActive,
+    bouncerPulling,
+    lastPullAt: typeof bouncer.lastPullAt === 'string' && bouncer.lastPullAt ? bouncer.lastPullAt : null,
+    coversForwardedTraffic: bouncer.coversForwardedTraffic === true,
+  });
+}
+
 export function createFirewallService({
   nftablesManager = null,
   crowdsecManager = null,
@@ -499,9 +537,19 @@ export function createFirewallService({
     return snapshot;
   }
 
+  async function inspectAttackProtection() {
+    if (typeof crowdsec?.inspectCrowdsec !== 'function') return UNKNOWN_ATTACK_PROTECTION;
+    try {
+      return summarizeAttackProtection(await crowdsec.inspectCrowdsec());
+    } catch {
+      return UNKNOWN_ATTACK_PROTECTION;
+    }
+  }
+
   async function getStatus({ serverId = null } = {}) {
     const { inspected, liveRuleset, livePorts, sshPorts } = await inspectLiveState();
     const crowdsecInspect = await manager.inspectCrowdsecFirewall();
+    const attackProtection = await inspectAttackProtection();
     const dockerInspect = await manager.inspectDockerFirewall();
     const conflicts = await manager.inspectConflictingFirewalls();
     const bootLoading = await manager.checkSystemdService('nftables');
@@ -564,6 +612,7 @@ export function createFirewallService({
         bannedIpsCount: crowdsecInspect.bannedIpsCount,
         ipv4Bans: crowdsecInspect.ipv4Bans,
         ipv6Bans: crowdsecInspect.ipv6Bans,
+        protection: attackProtection,
       }),
       docker: Object.freeze({
         dockerDetected: dockerInspect.dockerDetected,
@@ -1920,4 +1969,5 @@ export const firewallServiceInternals = Object.freeze({
   parseListeningSockets,
   isTargetAuthorized,
   computeFirewallImpact,
+  summarizeAttackProtection,
 });

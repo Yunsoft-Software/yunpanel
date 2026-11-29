@@ -9,6 +9,10 @@ import {
   isFirewallStatusVerified,
   isSpecialPortLocked,
   checkPortProfileAllowed,
+  formatBouncerProtection,
+  formatProtectionInstallError,
+  BOUNCER_OFF_BAN_WARNING,
+  DOCKER_PROTECTION_NOTE,
   MAIL_PORTS,
   DNS_PORTS,
 } from '../src/workspace/firewall-model.js';
@@ -149,4 +153,80 @@ test('checkPortProfileAllowed validates localMail and authoritativeDns restricti
   // Custom port allowed regardless
   const resCustom = checkPortProfileAllowed(8080, { localMail: false, authoritativeDns: false });
   assert.equal(resCustom.allowed, true);
+});
+
+function protectionStatus(protection) {
+  return { status: 'active', crowdsec: { bouncerActive: protection?.bouncerActive === true, protection } };
+}
+
+test('formatBouncerProtection reports on, off and not installed with the enable button only for the Owner', () => {
+  const on = protectionStatus({ state: 'on', detecting: true, bouncerActive: true, bouncerPulling: true, coversForwardedTraffic: false });
+  const off = protectionStatus({ state: 'off', detecting: true, bouncerActive: false, bouncerPulling: false, coversForwardedTraffic: false });
+  const notInstalled = protectionStatus({ state: 'not_installed', detecting: false, coversForwardedTraffic: false });
+
+  for (const isOwner of [true, false]) {
+    const view = formatBouncerProtection(on, { isOwner });
+    assert.equal(view.state, 'on');
+    assert.equal(view.label, 'Açık');
+    assert.equal(view.badgeState, 'active');
+    assert.equal(view.canEnable, false, 'enable button is hidden while protection is on');
+    assert.equal(view.banWarning, false);
+    assert.equal(view.note, DOCKER_PROTECTION_NOTE);
+  }
+  assert.equal(formatBouncerProtection(protectionStatus({ state: 'on', coversForwardedTraffic: true }), { isOwner: true }).note, null);
+
+  const offOwner = formatBouncerProtection(off, { isOwner: true });
+  assert.equal(offOwner.state, 'off');
+  assert.equal(offOwner.label, 'Kapalı');
+  assert.equal(offOwner.detail, 'Saldırılar tespit ediliyor ama engellenmiyor.');
+  assert.equal(offOwner.canEnable, true);
+  assert.equal(offOwner.banWarning, true);
+  assert.equal(offOwner.note, null);
+  assert.equal(formatBouncerProtection(off, { isOwner: false }).canEnable, false);
+  assert.equal(formatBouncerProtection(off).canEnable, false, 'role defaults to non-owner');
+  assert.equal(formatBouncerProtection(protectionStatus({ state: 'off', detecting: false }), { isOwner: true }).detail,
+    'Saldırılar tespit edilmiyor ve engellenmiyor.');
+
+  const notInstalledOwner = formatBouncerProtection(notInstalled, { isOwner: true });
+  assert.equal(notInstalledOwner.state, 'not_installed');
+  assert.equal(notInstalledOwner.label, 'Kurulu değil');
+  assert.equal(notInstalledOwner.canEnable, true);
+  assert.equal(notInstalledOwner.banWarning, true);
+  assert.equal(formatBouncerProtection(notInstalled, { isOwner: false }).canEnable, false);
+
+  assert.equal(BOUNCER_OFF_BAN_WARNING, 'Engelleyici kapalıyken eklenen yasak uygulanmaz.');
+});
+
+test('formatBouncerProtection stays unknown and hides the button when the state cannot be verified', () => {
+  const off = protectionStatus({ state: 'off', detecting: true });
+  for (const [statusData, options] of [
+    [off, { isOwner: true, statusVerified: false }],
+    [protectionStatus({ state: 'unknown' }), { isOwner: true }],
+    [protectionStatus({ state: 'enabled' }), { isOwner: true }],
+    [{ status: 'active', crowdsec: { bouncerActive: true } }, { isOwner: true }],
+    [null, { isOwner: true }],
+  ]) {
+    const view = formatBouncerProtection(statusData, options);
+    assert.equal(view.state, 'unknown');
+    assert.equal(view.label, 'Bilinmiyor');
+    assert.equal(view.canEnable, false);
+    assert.equal(view.banWarning, false);
+    assert.equal(view.note, null);
+  }
+});
+
+test('formatProtectionInstallError shows Turkish text and never the raw host message', () => {
+  assert.equal(formatProtectionInstallError({ code: 'managed_service_install_failed', message: 'The host service package could not be installed.' }),
+    'Saldırı koruması paketleri kurulamadı.');
+  assert.equal(formatProtectionInstallError({ code: 'crowdsec_fail2ban_conflict' }),
+    'fail2ban etkin olduğu için saldırı koruması açılmadı. Önce fail2ban hizmetini kapatın.');
+  assert.equal(formatProtectionInstallError({ code: 'crowdsec_bouncer_key_invalid', message: 'key=SECRET' }),
+    'Engelleyici hazırlanamadı. İşlem kaydını kontrol edin.');
+  for (const error of [
+    { code: 'local_operation_failed', message: 'Local host operation failed. /usr/bin/cscli' },
+    new Error('spawn /usr/bin/apt-get ENOENT'),
+    null,
+  ]) {
+    assert.equal(formatProtectionInstallError(error), 'Saldırı koruması açılamadı. İşlem kaydını kontrol edin.');
+  }
 });

@@ -125,3 +125,24 @@ export async function removeCrowdsecBan({
     body: { ip },
   });
 }
+
+export const CROWDSEC_SERVICE_ID = 'crowdsec';
+
+export function crowdsecInstallPath(serverId) {
+  if (typeof serverId !== 'string' || !serverId.trim()) {
+    throw new TypeError('A server id is required to enable attack protection');
+  }
+  return `/servers/${encodeURIComponent(serverId)}/services/${CROWDSEC_SERVICE_ID}/install`;
+}
+
+// Starts the managed `crowdsec` install job through the workspace job runner
+// (`runJob`) and waits for it with the shared job poller (`waitForJob`).
+export async function installCrowdsecProtection({ serverId, runJob, waitForJob, signal } = {}) {
+  if (typeof runJob !== 'function' || typeof waitForJob !== 'function') {
+    throw new TypeError('Job runner dependencies are required');
+  }
+  const queued = await runJob(crowdsecInstallPath(serverId), { confirmation: `install:${CROWDSEC_SERVICE_ID}` });
+  if (!queued || typeof queued.id !== 'string') throw new Error('Saldırı koruması işi başlatılamadı.');
+  if (queued.status === 'succeeded') return queued;
+  return waitForJob(queued.id, signal ? { signal } : undefined);
+}

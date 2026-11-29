@@ -14,6 +14,7 @@ import {
   isTargetAuthorized,
 } from '../src/runtime/firewall-service.js';
 import {
+  createCrowdsecManager,
   createNftablesManager,
   NftablesManagerError,
   MANAGED_FIREWALL_TABLE,
@@ -82,17 +83,19 @@ function createMockCrowdsecManager() {
 
   return {
     inspectCrowdsec: async () => ({
-      engineInstalled: true,
-      engineVersion: '1.6.0',
+      engine: { installed: true, version: '1.8.2', active: true, enabled: true },
+      bouncer: {
+        installed: true,
+        active: true,
+        enabled: true,
+        name: 'FirewallBouncer-test',
+        registered: true,
+        pulling: true,
+        lastPullAt: '2026-11-29T10:00:00Z',
+        coversForwardedTraffic: false,
+      },
+      conflicts: { fail2banActive: false, fail2banEnabled: false, duplicateAuthorityDetected: false },
       healthy: true,
-      bouncerHealthy: true,
-      engineService: { active: true, enabled: true },
-      bouncerService: { active: true, enabled: true },
-      fail2banService: { active: false, enabled: false },
-      duplicateAuthorityDetected: false,
-      status: 'healthy',
-      issues: [],
-      activeBansCount: decisions.length,
     }),
     listDecisions: async () => [...decisions],
     addDecision: async ({ ip, duration = '4h', reason = 'manual', type = 'ban' }) => {
@@ -123,13 +126,53 @@ function createMockCrowdsecManager() {
   };
 }
 
+// Host command responses for the real CrowdSec manager (injected execFn, no HTTP).
+function createCrowdsecHost(initial = {}) {
+  const host = {
+    engineInstalled: true,
+    engineActive: true,
+    bouncerActive: false,
+    bouncerEnabled: false,
+    lastPull: null,
+    ...initial,
+  };
+  const now = Date.parse('2026-11-29T10:05:00Z');
+  const manager = createCrowdsecManager({
+    cscliPath: '/usr/bin/cscli',
+    systemctlPath: '/bin/systemctl',
+    nowFn: () => now,
+    readFileFn: async () => 'FirewallBouncer-test\n',
+    execFn: async (file, args) => {
+      if (file === '/usr/bin/cscli') {
+        if (!host.engineInstalled) throw Object.assign(new Error('spawn /usr/bin/cscli ENOENT'), { code: 'ENOENT' });
+        if (args[0] === 'version') return { stdout: 'version: v1.8.2-ubuntu\n' };
+        if (args[0] === 'bouncers') {
+          return { stdout: JSON.stringify([{ name: 'FirewallBouncer-test', last_pull: host.lastPull, revoked: false, auth_type: 'api-key' }]) };
+        }
+        if (args[0] === 'decisions') return { stdout: '[]' };
+        return { stdout: '' };
+      }
+      const [verb, unit] = args;
+      const states = {
+        crowdsec: { active: host.engineInstalled && host.engineActive, enabled: host.engineInstalled },
+        'crowdsec-firewall-bouncer': { active: host.bouncerActive, enabled: host.bouncerEnabled },
+        fail2ban: { active: false, enabled: false },
+      }[unit] ?? { active: false, enabled: false };
+      const value = verb === 'is-active' ? (states.active ? 'active' : 'inactive') : (states.enabled ? 'enabled' : 'disabled');
+      if (value === 'active' || value === 'enabled') return { stdout: `${value}\n` };
+      throw Object.assign(new Error('Command failed'), { stdout: `${value}\n` });
+    },
+  });
+  return { host, manager };
+}
+
 function createTestHarness({
   initialRuleset = MOCK_LIVE_RULESET,
   mockSockets = null,
+  crowdsecManager = createMockCrowdsecManager(),
 } = {}) {
   let liveRuleset = initialRuleset;
   const auditStore = createMockAuditStore();
-  const crowdsecManager = createMockCrowdsecManager();
 
   const nftablesManager = createNftablesManager({
     configPath: '/etc/nftables.conf',
@@ -523,6 +566,78 @@ table inet yunpanel {
 
     assert.ok(status.portsSummary);
     assert.equal(status.portsSummary.providerFirewallStatus, 'unknown');
+
+    assert.deepEqual(status.crowdsec.protection, {
+      state: 'on',
+      detecting: true,
+      engineInstalled: true,
+      engineActive: true,
+      bouncerInstalled: true,
+      bouncerActive: true,
+      bouncerPulling: true,
+      lastPullAt: '2026-11-29T10:00:00Z',
+      coversForwardedTraffic: false,
+    });
+  });
+
+  await suite.test('getStatus reports attack protection on, off and not installed from the real CrowdSec manager', async () => {
+    const { host, manager } = createCrowdsecHost();
+    const { firewallService } = createTestHarness({ crowdsecManager: manager });
+
+    // .28 starting point: engine detects, bouncer package missing -> off
+    let protection = (await firewallService.getStatus()).crowdsec.protection;
+    assert.equal(protection.state, 'off');
+    assert.equal(protection.detecting, true);
+    assert.equal(protection.bouncerInstalled, false);
+    assert.equal(protection.bouncerPulling, false);
+    assert.equal(protection.lastPullAt, null);
+
+    // Bouncer running but never pulled decisions -> still off
+    Object.assign(host, { bouncerActive: true, bouncerEnabled: true, lastPull: null });
+    protection = (await firewallService.getStatus()).crowdsec.protection;
+    assert.equal(protection.state, 'off');
+    assert.equal(protection.bouncerActive, true);
+    assert.equal(protection.bouncerPulling, false);
+
+    // Stale pull (older than the pull window) -> off
+    host.lastPull = '2026-11-29T09:00:00Z';
+    protection = (await firewallService.getStatus()).crowdsec.protection;
+    assert.equal(protection.state, 'off');
+    assert.equal(protection.lastPullAt, '2026-11-29T09:00:00Z');
+
+    // Recent pull -> on, Docker-published ports are not covered
+    host.lastPull = '2026-11-29T10:04:30Z';
+    protection = (await firewallService.getStatus()).crowdsec.protection;
+    assert.equal(protection.state, 'on');
+    assert.equal(protection.bouncerPulling, true);
+    assert.equal(protection.lastPullAt, '2026-11-29T10:04:30Z');
+    assert.equal(protection.coversForwardedTraffic, false);
+
+    // Engine stopped while bouncer still pulls -> off, nothing detected
+    host.engineActive = false;
+    protection = (await firewallService.getStatus()).crowdsec.protection;
+    assert.equal(protection.state, 'off');
+    assert.equal(protection.detecting, false);
+
+    // cscli missing -> not installed
+    host.engineInstalled = false;
+    const status = await firewallService.getStatus();
+    assert.equal(status.crowdsec.protection.state, 'not_installed');
+    assert.equal(status.crowdsec.protection.engineInstalled, false);
+    assert.equal(JSON.stringify(status).includes('ENOENT'), false);
+  });
+
+  await suite.test('getStatus reports unknown attack protection when CrowdSec inspection fails', async () => {
+    const { firewallService } = createTestHarness({
+      crowdsecManager: {
+        inspectCrowdsec: async () => { throw new Error('/usr/bin/cscli exploded'); },
+        listDecisions: async () => [],
+      },
+    });
+    const status = await firewallService.getStatus();
+    assert.equal(status.status, 'active');
+    assert.equal(status.crowdsec.protection.state, 'unknown');
+    assert.equal(JSON.stringify(status).includes('exploded'), false);
   });
 
 });

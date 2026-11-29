@@ -231,3 +231,94 @@ export function checkPortProfileAllowed(portNum, serviceProfiles = {}) {
   }
   return { allowed: true };
 }
+
+const ATTACK_PROTECTION_STATES = Object.freeze(['on', 'off', 'not_installed']);
+
+export const DOCKER_PROTECTION_NOTE = 'Docker ile yayınlanan portlar bu engelleyicinin kapsamında değil.';
+export const BOUNCER_OFF_BAN_WARNING = 'Engelleyici kapalıyken eklenen yasak uygulanmaz.';
+
+// "Saldırı engelleme" card: the real CrowdSec Bouncer protection state from
+// `status.crowdsec.protection`. The enable button is offered only to the Owner
+// and only while protection is off or not installed.
+export function formatBouncerProtection(statusData, { isOwner = false, statusVerified = true } = {}) {
+  const protection = statusData?.crowdsec?.protection;
+  const state = protection && typeof protection === 'object' && ATTACK_PROTECTION_STATES.includes(protection.state)
+    ? protection.state
+    : 'unknown';
+  if (statusVerified !== true || state === 'unknown') {
+    return {
+      state: 'unknown',
+      label: 'Bilinmiyor',
+      badgeState: 'error',
+      detail: 'Saldırı engelleme durumu doğrulanamadı.',
+      note: null,
+      canEnable: false,
+      banWarning: false,
+    };
+  }
+  const owner = isOwner === true;
+  if (state === 'on') {
+    return {
+      state,
+      label: 'Açık',
+      badgeState: 'active',
+      detail: 'Saldırılar tespit ediliyor ve engelleniyor.',
+      note: protection.coversForwardedTraffic === true ? null : DOCKER_PROTECTION_NOTE,
+      canEnable: false,
+      banWarning: false,
+    };
+  }
+  if (state === 'off') {
+    return {
+      state,
+      label: 'Kapalı',
+      badgeState: 'warning',
+      detail: protection.detecting === false
+        ? 'Saldırılar tespit edilmiyor ve engellenmiyor.'
+        : 'Saldırılar tespit ediliyor ama engellenmiyor.',
+      note: null,
+      canEnable: owner,
+      banWarning: true,
+    };
+  }
+  return {
+    state,
+    label: 'Kurulu değil',
+    badgeState: 'stale',
+    detail: 'Saldırılar tespit edilmiyor ve engellenmiyor.',
+    note: null,
+    canEnable: owner,
+    banWarning: true,
+  };
+}
+
+const PROTECTION_INSTALL_ERROR_MESSAGES = Object.freeze({
+  crowdsec_fail2ban_conflict: 'fail2ban etkin olduğu için saldırı koruması açılmadı. Önce fail2ban hizmetini kapatın.',
+  crowdsec_fail2ban_state_unknown: 'fail2ban durumu okunamadığı için saldırı koruması açılmadı.',
+  crowdsec_bouncer_not_pulling: 'Engelleyici kuruldu ama CrowdSec kararlarını almıyor.',
+  managed_service_operation_in_progress: 'Sunucuda başka bir hizmet işlemi sürüyor. Bittikten sonra tekrar deneyin.',
+  managed_service_apt_update_failed: 'Paket listeleri güncellenemediği için saldırı koruması açılamadı.',
+  managed_service_install_failed: 'Saldırı koruması paketleri kurulamadı.',
+  managed_service_enable_failed: 'Saldırı koruması kuruldu ama başlatılamadı.',
+  managed_service_install_incomplete: 'Saldırı koruması kurulumu doğrulanamadı.',
+  managed_service_not_active: 'Saldırı koruması kuruldu ama çalışmıyor.',
+  managed_service_conflict: 'Saldırı koruması başka bir kurulu hizmetle çakışıyor.',
+  managed_service_confirmation_required: 'Saldırı koruması kurulumu onaylanmadı.',
+  forbidden: 'Saldırı korumasını açmak için yetkiniz bulunmuyor.',
+  http_403: 'Saldırı korumasını açmak için yetkiniz bulunmuyor.',
+  unauthorized: 'Oturumunuzun doğrulanması gerekiyor.',
+  http_401: 'Oturumunuzun doğrulanması gerekiyor.',
+});
+
+// Job and HTTP failures carry English host messages; the page shows only these
+// Turkish texts.
+export function formatProtectionInstallError(error) {
+  const code = error && typeof error === 'object' ? error.code : null;
+  if (typeof code === 'string' && Object.hasOwn(PROTECTION_INSTALL_ERROR_MESSAGES, code)) {
+    return PROTECTION_INSTALL_ERROR_MESSAGES[code];
+  }
+  if (typeof code === 'string' && code.startsWith('crowdsec_')) {
+    return 'Engelleyici hazırlanamadı. İşlem kaydını kontrol edin.';
+  }
+  return 'Saldırı koruması açılamadı. İşlem kaydını kontrol edin.';
+}
