@@ -140,6 +140,10 @@ export {
   createCrowdsecManager,
   CrowdsecManagerError,
 } from './crowdsec-manager.js';
+export {
+  createCrowdsecProtectionManager,
+  CrowdsecProtectionError,
+} from './crowdsec-protection-manager.js';
 export { createApplicationEnvironmentBackupManager } from './application-environment-backup-manager.js';
 export { createPhpMyAdminConfigurationService } from './phpmyadmin-configuration-service.js';
 export { createMailSmarthostManager } from './mail-smarthost-manager.js';

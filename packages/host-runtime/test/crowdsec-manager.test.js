@@ -2,11 +2,19 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createCrowdsecManager, CrowdsecManagerError } from '../src/index.js';
 
+const BOUNCER_ID = 'FirewallBouncer-abcdef0123456789abcdef0123456789';
+const NOW = Date.parse('2026-11-29T10:00:00Z');
+
 test('inspectCrowdsec returns engine, bouncer, and conflict status', async () => {
   const manager = createCrowdsecManager({
+    readFileFn: async () => `${BOUNCER_ID}\n`,
+    nowFn: () => NOW,
     execFn: async (file, args) => {
       if (args[0] === 'version') {
         return { stdout: 'version: v1.6.0\nCodename: alphatest\n' };
+      }
+      if (args.join(' ') === 'bouncers list -o json') {
+        return { stdout: JSON.stringify([{ name: BOUNCER_ID, last_pull: '2026-11-29T09:59:50Z', valid: true }]) };
       }
       if (args[0] === 'is-active' && args[1] === 'crowdsec') {
         return { stdout: 'active\n' };
@@ -35,9 +43,64 @@ test('inspectCrowdsec returns engine, bouncer, and conflict status', async () =>
   assert.equal(inspected.engine.version, '1.6.0');
   assert.equal(inspected.engine.active, true);
   assert.equal(inspected.bouncer.active, true);
+  assert.equal(inspected.bouncer.name, BOUNCER_ID);
+  assert.equal(inspected.bouncer.registered, true);
+  assert.equal(inspected.bouncer.pulling, true);
+  assert.equal(inspected.bouncer.lastPullAt, '2026-11-29T09:59:50Z');
+  assert.equal(inspected.bouncer.coversForwardedTraffic, false);
+  assert.deepEqual(inspected.bouncer.hooks, ['input']);
+  assert.deepEqual(inspected.bouncer.tables, { ipv4: 'crowdsec', ipv6: 'crowdsec6' });
   assert.equal(inspected.conflicts.fail2banActive, false);
   assert.equal(inspected.conflicts.duplicateAuthorityDetected, false);
   assert.equal(inspected.healthy, true);
+});
+
+test('inspectCrowdsec is unhealthy while an active bouncer does not pull decisions', async () => {
+  const cases = [
+    [[{ name: BOUNCER_ID, last_pull: null }], null],
+    [[{ name: BOUNCER_ID, last_pull: '0001-01-01T00:00:00Z' }], null],
+    [[{ name: BOUNCER_ID, last_pull: '2026-11-28T10:00:00Z' }], '2026-11-28T10:00:00Z'],
+    [[{ name: 'someone-else', last_pull: '2026-11-29T09:59:59Z' }], null],
+  ];
+  for (const [bouncers, lastPullAt] of cases) {
+    const manager = createCrowdsecManager({
+      readFileFn: async () => BOUNCER_ID,
+      nowFn: () => NOW,
+      execFn: async (file, args) => {
+        if (args[0] === 'version') return { stdout: 'version: v1.8.2\n' };
+        if (args.join(' ') === 'bouncers list -o json') return { stdout: JSON.stringify(bouncers) };
+        if (args[1] === 'fail2ban') throw new Error('inactive');
+        return { stdout: args[0] === 'is-active' ? 'active\n' : 'enabled\n' };
+      },
+    });
+    const inspected = await manager.inspectCrowdsec();
+    assert.equal(inspected.bouncer.active, true);
+    assert.equal(inspected.bouncer.pulling, false);
+    assert.equal(inspected.bouncer.lastPullAt, lastPullAt);
+    assert.equal(inspected.healthy, false);
+  }
+});
+
+test('inspectCrowdsec falls back to the yunpanel-firewall name and never reports pulling for an inactive unit', async () => {
+  const manager = createCrowdsecManager({
+    readFileFn: async () => { throw Object.assign(new Error('missing'), { code: 'ENOENT' }); },
+    nowFn: () => NOW,
+    execFn: async (file, args) => {
+      if (args[0] === 'version') return { stdout: 'version: v1.8.2\n' };
+      if (args.join(' ') === 'bouncers list -o json') {
+        return { stdout: JSON.stringify([{ name: 'yunpanel-firewall', last_pull: '2026-11-29T09:59:59Z' }]) };
+      }
+      if (args[1] === 'crowdsec') return { stdout: args[0] === 'is-active' ? 'active\n' : 'enabled\n' };
+      throw Object.assign(new Error('inactive'), { stdout: 'inactive\n' });
+    },
+  });
+  const inspected = await manager.inspectCrowdsec();
+  assert.equal(inspected.bouncer.name, 'yunpanel-firewall');
+  assert.equal(inspected.bouncer.registered, true);
+  assert.equal(inspected.bouncer.active, false);
+  assert.equal(inspected.bouncer.pulling, false);
+  assert.equal(inspected.bouncer.lastPullAt, '2026-11-29T09:59:59Z');
+  assert.equal(inspected.healthy, false);
 });
 
 test('inspectCrowdsec detects fail2ban conflict (duplicate authority)', async () => {

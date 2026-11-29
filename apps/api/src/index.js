@@ -14,7 +14,10 @@ import {
 } from '@yunpanel/config-templates';
 import {
   createJournalLogReader,
+  createCrowdsecProtectionManager,
   createDatabaseManager,
+  createManagedServiceManager,
+  createPhpMyAdminConfigurationService,
   createMailAntivirusHealthInspector,
   createMailDiagnosticsInspector,
   createMailProtocolHealthInspector,
@@ -814,6 +817,12 @@ authorizeApiKeyActor = createApiKeyActorAuthorizer({ apiKeyStore, tenantSiteStor
   getAutomationUser: (userId) => authStore.getAutomationUser(userId), mfaEnabled: (userId) => authStore.mfa.enabled(userId) });
 const databaseManager = createDatabaseManager();
 registry.databaseSecurityHardener = () => databaseManager.hardenSecurityBaseline();
+const crowdsecProtectionManager = createCrowdsecProtectionManager();
+const managedServiceManager = createManagedServiceManager({
+  databaseSecurityInspector: () => databaseManager.inspectSecurityBaseline(),
+  configurePhpMyAdmin: () => createPhpMyAdminConfigurationService().configure(),
+  configureCrowdsec: () => crowdsecProtectionManager.ensureFirewallBouncer(),
+});
 await prepareRootAuthStateOwnership({ filePath: authStorePath });
 const liveSessions = createLiveSessionRegistry({ requireGenerationBoundary: true, generationBoundary: terminalGenerationBoundary });
 const authStore = createAuthStore({ filePath: authStorePath, liveSessions });
@@ -1640,6 +1649,7 @@ const localRuntime = await startConfiguredLocalRuntime({
   createOperations: (options) => dockerComposeRuntime.extendLocalOperations(createLocalHostOperations({
     ...options,
     nginxManager,
+    managedServiceManager,
     ...(process.platform === 'linux' ? { beforeDomainActivate } : {}),
     databaseManager,
     databaseCredentialOperation: localDatabaseCredentialOperation,
