@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
@@ -8,6 +10,14 @@ const execFileAsync = promisify(execFile);
 export const CROWDSEC_CONFIG_PATH = '/etc/crowdsec/config.yaml';
 export const CROWDSEC_FIREWALL_BOUNCER_CONFIG_PATH = '/etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml';
 export const CROWDSEC_FIREWALL_BOUNCER_UNIT = 'crowdsec-firewall-bouncer.service';
+export const CROWDSEC_UNIT = 'crowdsec.service';
+export const CROWDSEC_SCENARIOS_DIR = '/etc/crowdsec/scenarios';
+/** Scenario shipped with YunPanel; installed as a local CrowdSec scenario, never fetched from the hub. */
+export const WORDPRESS_LOGIN_SCENARIO = Object.freeze({
+  name: 'yunpanel/wordpress-login-bf',
+  fileName: 'yunpanel-wordpress-login-bf.yaml',
+  sourcePath: fileURLToPath(new URL('./crowdsec-scenarios/yunpanel-wordpress-login-bf.yaml', import.meta.url)),
+});
 export const DEFAULT_FIREWALL_BOUNCER_NAME = 'yunpanel-firewall';
 export const DEFAULT_LOCAL_API_URL = 'http://127.0.0.1:8080/';
 export const DEFAULT_PULL_MAX_AGE_MS = 10 * 60 * 1000;
@@ -25,6 +35,7 @@ const API_KEY_RE = /^[A-Za-z0-9+/=_.-]{16,512}$/;
 const LISTEN_URI_RE = /^(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]{1,253}):([0-9]{1,5})$/;
 const MANAGED_LOCAL_KEYS = new Set(['mode', 'api_key', 'api_url']);
 const GO_ZERO_TIME_PREFIX = '0001-01-01';
+const BACKUP_MARKER = '.yunpanel-backup-';
 
 export class CrowdsecProtectionError extends Error {
   constructor(code, message) {
@@ -163,11 +174,15 @@ export function createCrowdsecProtectionManager({
   systemctlPath = '/usr/bin/systemctl',
   configPath = CROWDSEC_CONFIG_PATH,
   bouncerConfigPath = CROWDSEC_FIREWALL_BOUNCER_CONFIG_PATH,
+  scenariosDir = CROWDSEC_SCENARIOS_DIR,
+  scenarioSourcePath = WORDPRESS_LOGIN_SCENARIO.sourcePath,
   execFn = execFileSafe,
   readFileFn = readFile,
   writeFileFn = writeFile,
   renameFn = rename,
   rmFn = rm,
+  mkdirFn = mkdir,
+  readdirFn = readdir,
   nowFn = Date.now,
   sleepFn = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
   pullTimeoutMs = 60_000,
@@ -178,32 +193,102 @@ export function createCrowdsecProtectionManager({
   const idPath = `${bouncerConfigPath}.id`;
   const commandEnv = { ...process.env, LC_ALL: 'C' };
 
-  async function readOptional(filePath) {
+  async function readOptional(
+    filePath,
+    code = 'crowdsec_bouncer_config_unreadable',
+    message = 'Ağ engelleyicisi yapılandırması okunamadı',
+  ) {
     try {
       return await readFileFn(filePath, 'utf8');
     } catch (error) {
       if (error?.code === 'ENOENT') return null;
-      throw new CrowdsecProtectionError('crowdsec_bouncer_config_unreadable', 'Ağ engelleyicisi yapılandırması okunamadı');
+      throw new CrowdsecProtectionError(code, message);
     }
   }
 
-  async function atomicWrite(targetPath, content) {
+  async function atomicWrite(targetPath, content, {
+    mode = 0o600,
+    code = 'crowdsec_bouncer_config_write_failed',
+    message = 'Ağ engelleyicisi yapılandırması yazılamadı',
+  } = {}) {
     const tmpPath = `${targetPath}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
     try {
-      await writeFileFn(tmpPath, content, { encoding: 'utf8', mode: 0o600 });
+      await writeFileFn(tmpPath, content, { encoding: 'utf8', mode });
       await renameFn(tmpPath, targetPath);
     } catch {
       await rmFn(tmpPath, { force: true }).catch(() => {});
-      throw new CrowdsecProtectionError('crowdsec_bouncer_config_write_failed', 'Ağ engelleyicisi yapılandırması yazılamadı');
+      throw new CrowdsecProtectionError(code, message);
     }
   }
 
+  /** Writes the target atomically after saving the previous content; returns the new backup path, if any. */
   async function backupAndWrite(targetPath, previousContent, nextContent) {
+    let backupPath = null;
     if (previousContent !== null) {
       const stamp = new Date(nowFn()).toISOString().replace(/[:.]/g, '-');
-      await atomicWrite(`${targetPath}.yunpanel-backup-${stamp}`, previousContent);
+      backupPath = `${targetPath}${BACKUP_MARKER}${stamp}`;
+      await atomicWrite(backupPath, previousContent);
     }
     await atomicWrite(targetPath, nextContent);
+    return backupPath;
+  }
+
+  /** Backups of `.local` hold an earlier API key: only the newest backup of each file is kept. */
+  async function pruneOlderBackups(keptBackupPaths) {
+    for (const keptPath of keptBackupPaths) {
+      const dir = path.dirname(keptPath);
+      const keptName = path.basename(keptPath);
+      const prefix = keptName.slice(0, keptName.indexOf(BACKUP_MARKER) + BACKUP_MARKER.length);
+      try {
+        const names = await readdirFn(dir);
+        for (const name of names) {
+          if (name !== keptName && name.startsWith(prefix)) await rmFn(path.join(dir, name), { force: true });
+        }
+      } catch {
+        throw new CrowdsecProtectionError('crowdsec_bouncer_backup_cleanup_failed', 'Eski engelleyici yapılandırma yedekleri silinemedi');
+      }
+    }
+  }
+
+  async function deleteRegistrationQuietly(name) {
+    await execFn(cscliPath, ['bouncers', 'delete', name], { env: commandEnv, timeout: 30_000 }).catch(() => {});
+  }
+
+  /**
+   * Writes `.local` / `.id` when they changed. A registration made in this run is removed again when the
+   * write fails, so no key exists only in CrowdSec. Older backups are pruned after a successful write.
+   */
+  async function writeBouncerFiles({ name, localText, idText, apiKey, apiUrl, localChanged, registeredNow }) {
+    const idChanged = idText === null || idText.trim() !== name;
+    const backups = [];
+    try {
+      if (localChanged) backups.push(await backupAndWrite(localPath, localText, renderLocalOverride(localText, { apiKey, apiUrl })));
+      if (idChanged) backups.push(await backupAndWrite(idPath, idText, `${name}\n`));
+    } catch (error) {
+      if (registeredNow) await deleteRegistrationQuietly(name);
+      throw error;
+    }
+    await pruneOlderBackups(backups.filter(Boolean));
+    return idChanged;
+  }
+
+  /** Copies the packaged scenario into CrowdSec's local scenarios; reloads CrowdSec only when it changed. */
+  async function ensureScenario() {
+    const content = await readOptional(scenarioSourcePath, 'crowdsec_scenario_source_unreadable', 'YunPanel CrowdSec senaryosu okunamadı');
+    if (content === null) throw new CrowdsecProtectionError('crowdsec_scenario_source_missing', 'YunPanel CrowdSec senaryosu bulunamadı');
+    const targetPath = path.join(scenariosDir, WORDPRESS_LOGIN_SCENARIO.fileName);
+    const current = await readOptional(targetPath, 'crowdsec_scenario_unreadable', 'CrowdSec senaryosu okunamadı');
+    const scenario = { name: WORDPRESS_LOGIN_SCENARIO.name, path: targetPath };
+    if (current === content) return Object.freeze({ ...scenario, changed: false });
+    const writeError = { mode: 0o644, code: 'crowdsec_scenario_write_failed', message: 'CrowdSec senaryosu yazılamadı' };
+    try {
+      await mkdirFn(scenariosDir, { recursive: true, mode: 0o755 });
+    } catch {
+      throw new CrowdsecProtectionError(writeError.code, writeError.message);
+    }
+    await atomicWrite(targetPath, content, writeError);
+    await systemctl(['reload', CROWDSEC_UNIT], 'crowdsec_scenario_reload_failed', 'CrowdSec senaryoları yeniden yüklenemedi');
+    return Object.freeze({ ...scenario, changed: true });
   }
 
   async function listBouncers() {
@@ -234,7 +319,7 @@ export function createCrowdsecProtectionManager({
     }
     const apiKey = String(stdout ?? '').trim();
     if (!API_KEY_RE.test(apiKey)) {
-      await execFn(cscliPath, ['bouncers', 'delete', name], { env: commandEnv, timeout: 30_000 }).catch(() => {});
+      await deleteRegistrationQuietly(name);
       throw new CrowdsecProtectionError('crowdsec_bouncer_key_invalid', 'CrowdSec geçerli bir engelleyici anahtarı vermedi');
     }
     return apiKey;
@@ -274,10 +359,13 @@ export function createCrowdsecProtectionManager({
 
   /**
    * Verifies the firewall bouncer registration the Ubuntu package created (`.local` + `.id`) and repairs it
-   * only when the key, mode or registration is missing. Never returns or reports the API key.
+   * only when the key, mode or registration is missing. A registration that looks valid but never pulls
+   * (the key in `.local` belongs to another registration) is registered again once under the same name.
+   * Also installs the packaged WordPress login scenario. Never returns or reports the API key.
    */
   async function ensureFirewallBouncer() {
     const apiUrl = await readExpectedApiUrl();
+    const scenario = await ensureScenario();
     const desiredApiUrl = apiUrl === DEFAULT_LOCAL_API_URL ? null : apiUrl;
     const localText = await readOptional(localPath);
     const idText = await readOptional(idPath);
@@ -300,30 +388,32 @@ export function createCrowdsecProtectionManager({
     if (needsRegistration) apiKey = await registerBouncer(name, listed);
 
     const localChanged = needsRegistration || !modeValid || !apiUrlValid;
-    try {
-      if (localChanged) await backupAndWrite(localPath, localText, renderLocalOverride(localText, { apiKey, apiUrl: desiredApiUrl }));
-      if (idText === null || idText.trim() !== name) await backupAndWrite(idPath, idText, `${name}\n`);
-    } catch (error) {
-      if (needsRegistration) {
-        await execFn(cscliPath, ['bouncers', 'delete', name], { env: commandEnv, timeout: 30_000 }).catch(() => {});
-      }
-      throw error;
-    }
+    const idChanged = await writeBouncerFiles({
+      name, localText, idText, apiKey, apiUrl: desiredApiUrl, localChanged, registeredNow: needsRegistration,
+    });
     apiKey = null;
-    const idChanged = idText === null || idText.trim() !== name;
 
     await systemctl(['enable', '--now', CROWDSEC_FIREWALL_BOUNCER_UNIT], 'crowdsec_bouncer_enable_failed', 'Ağ engelleyicisi başlatılamadı');
-    if (localChanged) {
-      await systemctl(['restart', CROWDSEC_FIREWALL_BOUNCER_UNIT], 'crowdsec_bouncer_restart_failed', 'Ağ engelleyicisi yeniden başlatılamadı');
+    if (localChanged) await restartBouncer();
+    let pull;
+    let reregistered = false;
+    try {
+      pull = await waitForPull(name);
+    } catch (error) {
+      // A registration made in this run is not retried; neither are other failures.
+      if (needsRegistration || error?.code !== 'crowdsec_bouncer_not_pulling') throw error;
+      await reregisterAfterPullTimeout(name, desiredApiUrl);
+      reregistered = true;
+      pull = await waitForPull(name);
     }
-    const pull = await waitForPull(name);
-    const sideEffects = needsRegistration || localChanged || idChanged;
+    const sideEffects = needsRegistration || reregistered || localChanged || idChanged || scenario.changed;
     return Object.freeze({
       applied: true,
       ready: true,
       changed: sideEffects,
       sideEffects,
-      registered: needsRegistration,
+      registered: needsRegistration || reregistered,
+      reregisteredAfterPullTimeout: reregistered,
       bouncerName: name,
       apiUrl,
       mode: FIREWALL_BOUNCER_LAYOUT.mode,
@@ -332,10 +422,28 @@ export function createCrowdsecProtectionManager({
       coversForwardedTraffic: FIREWALL_BOUNCER_LAYOUT.coversForwardedTraffic,
       pulling: pull.pulling,
       lastPullAt: pull.lastPullAt,
+      scenario,
     });
   }
 
-  return Object.freeze({ ensureFirewallBouncer });
+  async function restartBouncer() {
+    await systemctl(['restart', CROWDSEC_FIREWALL_BOUNCER_UNIT], 'crowdsec_bouncer_restart_failed', 'Ağ engelleyicisi yeniden başlatılamadı');
+  }
+
+  /** One repair for a registration that looked valid but did not pull within the wait: new key, same name. */
+  async function reregisterAfterPullTimeout(name, desiredApiUrl) {
+    const localText = await readOptional(localPath);
+    const idText = await readOptional(idPath);
+    const listed = (await listBouncers()).some((entry) => entry.name === name);
+    let apiKey = await registerBouncer(name, listed);
+    await writeBouncerFiles({
+      name, localText, idText, apiKey, apiUrl: desiredApiUrl, localChanged: true, registeredNow: true,
+    });
+    apiKey = null;
+    await restartBouncer();
+  }
+
+  return Object.freeze({ ensureFirewallBouncer, ensureScenario });
 }
 
 export const crowdsecProtectionInternals = Object.freeze({

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -9,6 +9,7 @@ import {
   listenUriToApiUrl,
   parseBouncerList,
   readListenUriFromConfig,
+  WORDPRESS_LOGIN_SCENARIO,
 } from '../src/crowdsec-protection-manager.js';
 
 const PACKAGE_KEY = 'PkgInstalledKeyAAAAAAAAAAAAAAAAAAAA0123';
@@ -35,10 +36,18 @@ async function createHost({
   idText = 'FirewallBouncer-abcdef0123456789abcdef0123456789\n',
   registered = { 'FirewallBouncer-abcdef0123456789abcdef0123456789': PACKAGE_KEY },
   bouncerPulls = true,
+  scenarioInstalled = true,
+  reloadFails = false,
 } = {}) {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'yp-crowdsec-protection-'));
   const configPath = path.join(dir, 'config.yaml');
   const bouncerConfigPath = path.join(dir, 'crowdsec-firewall-bouncer.yaml');
+  const scenariosDir = path.join(dir, 'scenarios');
+  const scenarioPath = path.join(scenariosDir, WORDPRESS_LOGIN_SCENARIO.fileName);
+  if (scenarioInstalled) {
+    await mkdir(scenariosDir);
+    await writeFile(scenarioPath, await readFile(WORDPRESS_LOGIN_SCENARIO.sourcePath, 'utf8'), { mode: 0o644 });
+  }
   await writeFile(configPath, configText);
   await writeFile(bouncerConfigPath, 'mode: ${BACKEND}\napi_url: http://127.0.0.1:8080/\napi_key: ${API_KEY}\n');
   if (localText !== null) await writeFile(`${bouncerConfigPath}.local`, localText, { mode: 0o600 });
@@ -90,6 +99,10 @@ async function createHost({
       bouncers.delete(args[2]);
       return { stdout: '' };
     }
+    if (file === '/usr/bin/systemctl' && args.join(' ') === 'reload crowdsec.service') {
+      if (reloadFails) throw Object.assign(new Error('reload failed'), { stderr: 'Job for crowdsec.service failed' });
+      return { stdout: '' };
+    }
     if (file === '/usr/bin/systemctl' && (args[0] === 'enable' || args[0] === 'restart')) {
       await bouncerReadsConfig();
       return { stdout: '' };
@@ -100,6 +113,7 @@ async function createHost({
   const manager = createCrowdsecProtectionManager({
     configPath,
     bouncerConfigPath,
+    scenariosDir,
     execFn,
     nowFn: () => clock,
     sleepFn: async (ms) => { clock += ms; },
@@ -107,7 +121,8 @@ async function createHost({
     pollIntervalMs: 2_000,
   });
   return {
-    dir, configPath, bouncerConfigPath, manager, calls, bouncers, issuedKeys,
+    dir, configPath, bouncerConfigPath, scenariosDir, scenarioPath, manager, calls, bouncers, issuedKeys,
+    advanceClock: (ms) => { clock += ms; },
     readLocal: () => readFile(`${bouncerConfigPath}.local`, 'utf8'),
     readId: () => readFile(`${bouncerConfigPath}.id`, 'utf8'),
     cleanup: () => rm(dir, { recursive: true, force: true }),
@@ -191,6 +206,8 @@ test('a valid package registration is left untouched and no new key is requested
   assert.equal(commands.some((entry) => entry.startsWith('cscli bouncers delete')), false);
   assert.ok(commands.includes('systemctl enable --now crowdsec-firewall-bouncer.service'));
   assert.equal(commands.some((entry) => entry.startsWith('systemctl restart')), false);
+  assert.equal(commands.includes('systemctl reload crowdsec.service'), false);
+  assert.equal(result.scenario.changed, false);
   assert.equal((await readdir(host.dir)).some((name) => name.includes('yunpanel-backup')), false);
   assertNoSecret([PACKAGE_KEY], captured, host.calls);
 });
@@ -307,6 +324,7 @@ test('registration command failures never echo command output', async (t) => {
   const manager = createCrowdsecProtectionManager({
     configPath: host.configPath,
     bouncerConfigPath: host.bouncerConfigPath,
+    scenariosDir: host.scenariosDir,
     execFn: async (file, args) => {
       if (args.join(' ') === 'bouncers list -o json') return { stdout: '[]' };
       throw Object.assign(new Error('failed LeakedKeyMaterial0123456789'), { stdout: 'LeakedKeyMaterial0123456789', stderr: 'LeakedKeyMaterial0123456789' });
@@ -338,4 +356,218 @@ test('a revoked registration is deleted and registered again under the same name
   assert.ok(deleteIndex >= 0 && commands.indexOf('cscli bouncers add FirewallBouncer-abcdef0123456789abcdef0123456789 -o raw') > deleteIndex);
   assert.equal((await host.readLocal()).includes(PACKAGE_KEY), false);
   assert.equal(JSON.stringify(result).includes(host.issuedKeys[0]), false);
+});
+
+/**
+ * Minimal YAML reader for the scenario file (no YAML library is a dependency): block maps by indentation,
+ * block lists, plain/double-quoted scalars, integers and booleans. Anything else fails the test.
+ */
+function parseScenarioYaml(text) {
+  const lines = text.split('\n')
+    .map((raw) => raw.replace(/\s+$/, ''))
+    .filter((line) => line.trim() && !line.trim().startsWith('#'))
+    .map((line) => ({ indent: line.match(/^ */)[0].length, body: line.trim() }));
+  let index = 0;
+  const scalar = (value) => {
+    if (value.startsWith('"')) {
+      assert.ok(value.endsWith('"') && !value.slice(1, -1).includes('"') && !value.includes('\\'), `unsupported scalar ${value}`);
+      return value.slice(1, -1);
+    }
+    assert.equal(/^['&*!|>{[]/.test(value), false, `unsupported scalar ${value}`);
+    if (value === 'true' || value === 'false') return value === 'true';
+    if (/^-?[0-9]+$/.test(value)) return Number(value);
+    return value;
+  };
+  const block = (indent) => {
+    if (lines[index].body.startsWith('- ')) {
+      const list = [];
+      while (index < lines.length && lines[index].indent === indent && lines[index].body.startsWith('- ')) {
+        list.push(scalar(lines[index].body.slice(2).trim()));
+        index += 1;
+      }
+      return list;
+    }
+    const map = {};
+    while (index < lines.length && lines[index].indent === indent) {
+      const match = lines[index].body.match(/^([A-Za-z0-9_]+):(?: (.*))?$/);
+      assert.ok(match, `unsupported line ${lines[index].body}`);
+      assert.equal(Object.hasOwn(map, match[1]), false, `duplicate key ${match[1]}`);
+      index += 1;
+      if (match[2] !== undefined) map[match[1]] = scalar(match[2].trim());
+      else {
+        assert.ok(index < lines.length && lines[index].indent > indent, `empty block ${match[1]}`);
+        map[match[1]] = block(lines[index].indent);
+      }
+    }
+    return map;
+  };
+  const parsed = block(0);
+  assert.equal(index, lines.length, 'unparsed scenario lines');
+  return parsed;
+}
+
+const scenarioText = () => readFile(WORDPRESS_LOGIN_SCENARIO.sourcePath, 'utf8');
+
+test('the packaged WordPress scenario is a leaky bucket per source IP with remediation', async () => {
+  const scenario = parseScenarioYaml(await scenarioText());
+  assert.equal(scenario.type, 'leaky');
+  assert.equal(scenario.name, 'yunpanel/wordpress-login-bf');
+  assert.equal(scenario.name, WORDPRESS_LOGIN_SCENARIO.name);
+  assert.equal(typeof scenario.description, 'string');
+  assert.equal(scenario.groupby, 'evt.Meta.source_ip');
+  assert.equal(scenario.capacity, 10);
+  assert.equal(scenario.leakspeed, '30s');
+  assert.equal(scenario.blackhole, '5m');
+  assert.equal(scenario.labels.remediation, true);
+  assert.equal(scenario.labels.service, 'http');
+  assert.equal(scenario.labels.behavior, 'http:bruteforce');
+  assert.deepEqual(scenario.labels.classification, ['attack.T1110']);
+  assert.equal(typeof scenario.labels.label, 'string');
+  // The ban duration comes from the default profile, not from the scenario.
+  assert.equal(Object.hasOwn(scenario, 'duration'), false);
+  assert.equal(Object.hasOwn(scenario.labels, 'duration'), false);
+});
+
+test('the scenario filter counts every POST to wp-login.php and xmlrpc.php in the access log, 429 included', async () => {
+  const { filter } = parseScenarioYaml(await scenarioText());
+  const clauses = filter.split(' && ');
+  assert.deepEqual(clauses.slice(0, 2), ["evt.Meta.log_type == 'http_access-log'", "evt.Meta.http_verb == 'POST'"]);
+  assert.equal(clauses.length, 3);
+  // No status condition: WordPress answers failed logins with 200 and the Nginx limit answers 429.
+  assert.equal(filter.includes('http_status'), false);
+  const pathMatch = clauses[2].match(/^evt\.Meta\.http_path matches '([^'\\]+)'$/);
+  assert.ok(pathMatch, 'path clause is a single-quoted regex without escapes');
+  const pathRe = new RegExp(pathMatch[1]);
+  for (const hit of ['/wp-login.php', '/xmlrpc.php', '/wp-login.php?action=login', '/wp-login.php?redirect_to=%2Fwp-admin%2F&reauth=1']) {
+    assert.equal(pathRe.test(hit), true, hit);
+  }
+  for (const miss of ['/wp-loginXphp', '/wp-login.php/x', '/wp-login.phpx', '/x/wp-login.php', '/WP-LOGIN.PHP', '/xmlrpc.php5', '/api/auth/login', '/']) {
+    assert.equal(pathRe.test(miss), false, miss);
+  }
+});
+
+test('the scenario is installed once with a single CrowdSec reload and left untouched on the next run', async (t) => {
+  const host = await createHost({ scenarioInstalled: false });
+  t.after(host.cleanup);
+  const first = await host.manager.ensureFirewallBouncer();
+  assert.deepEqual(first.scenario, { name: 'yunpanel/wordpress-login-bf', path: host.scenarioPath, changed: true });
+  assert.equal(first.changed, true);
+  assert.equal(first.registered, false);
+  assert.equal(await readFile(host.scenarioPath, 'utf8'), await scenarioText());
+  assert.equal((await stat(host.scenarioPath)).mode & 0o777, 0o644);
+  assert.deepEqual(await readdir(host.scenariosDir), [WORDPRESS_LOGIN_SCENARIO.fileName]);
+  const reloads = (calls) => commandsOf(calls).filter((entry) => entry === 'systemctl reload crowdsec.service');
+  assert.equal(reloads(host.calls).length, 1);
+  assert.equal(commandsOf(host.calls).some((entry) => entry.startsWith('cscli hub') || entry.startsWith('cscli scenarios')), false);
+
+  const before = await stat(host.scenarioPath);
+  host.calls.length = 0;
+  const second = await host.manager.ensureFirewallBouncer();
+  assert.equal(second.scenario.changed, false);
+  assert.equal(second.changed, false);
+  assert.equal(reloads(host.calls).length, 0);
+  const after = await stat(host.scenarioPath);
+  assert.equal(after.ino, before.ino);
+  assert.equal(after.mtimeMs, before.mtimeMs);
+
+  await writeFile(host.scenarioPath, (await scenarioText()).replace('capacity: 10', 'capacity: 99'));
+  host.calls.length = 0;
+  const third = await host.manager.ensureFirewallBouncer();
+  assert.equal(third.scenario.changed, true);
+  assert.equal(reloads(host.calls).length, 1);
+  assert.equal(await readFile(host.scenarioPath, 'utf8'), await scenarioText());
+});
+
+test('a failed CrowdSec reload after a scenario change fails the step with a code only', async (t) => {
+  const host = await createHost({ scenarioInstalled: false, reloadFails: true });
+  t.after(host.cleanup);
+  const captured = await captureConsole(() => host.manager.ensureFirewallBouncer());
+  assert.ok(captured.error instanceof CrowdsecProtectionError);
+  assert.equal(captured.error.code, 'crowdsec_scenario_reload_failed');
+  assert.equal(captured.error.message.includes('Job for'), false);
+  assertNoSecret([PACKAGE_KEY], captured, host.calls);
+});
+
+test('a key in .local that belongs to no registration is replaced by one re-registration under the same name', async (t) => {
+  const staleKey = 'StaleKeyOfAnotherRegistration0123456789';
+  const host = await createHost({ localText: `mode: nftables\napi_key: ${staleKey}\n` });
+  t.after(host.cleanup);
+  const captured = await captureConsole(() => host.manager.ensureFirewallBouncer());
+  assert.equal(captured.error, undefined);
+  const result = captured.value;
+  assert.equal(result.pulling, true);
+  assert.equal(result.registered, true);
+  assert.equal(result.reregisteredAfterPullTimeout, true);
+  assert.equal(result.bouncerName, 'FirewallBouncer-abcdef0123456789abcdef0123456789');
+  const commands = commandsOf(host.calls);
+  assert.equal(commands.filter((entry) => entry.startsWith('cscli bouncers add')).length, 1);
+  const deleteIndex = commands.indexOf('cscli bouncers delete FirewallBouncer-abcdef0123456789abcdef0123456789');
+  assert.ok(deleteIndex >= 0 && commands.indexOf('cscli bouncers add FirewallBouncer-abcdef0123456789abcdef0123456789 -o raw') > deleteIndex);
+  assert.equal(await host.readLocal(), `mode: nftables\napi_key: ${host.issuedKeys[0]}\n`);
+  assertNoSecret([staleKey, host.issuedKeys[0]], captured, host.calls.filter(([, args]) => args[1] !== 'add'));
+
+  host.calls.length = 0;
+  const second = await host.manager.ensureFirewallBouncer();
+  assert.equal(second.reregisteredAfterPullTimeout, false);
+  assert.equal(second.changed, false);
+  assert.equal(commandsOf(host.calls).some((entry) => entry.startsWith('cscli bouncers add')), false);
+});
+
+test('a valid-looking registration that never pulls is re-registered once, then the step fails', async (t) => {
+  const host = await createHost({ bouncerPulls: false });
+  t.after(host.cleanup);
+  const captured = await captureConsole(() => host.manager.ensureFirewallBouncer());
+  assert.equal(captured.error?.code, 'crowdsec_bouncer_not_pulling');
+  const commands = commandsOf(host.calls);
+  assert.equal(commands.filter((entry) => entry.startsWith('cscli bouncers add')).length, 1);
+  assert.equal(commands.filter((entry) => entry.startsWith('cscli bouncers delete')).length, 1);
+  assert.equal(commands.filter((entry) => entry === 'systemctl restart crowdsec-firewall-bouncer.service').length, 1);
+  const listCalls = host.calls.filter(([, args]) => args.join(' ') === 'bouncers list -o json');
+  assert.ok(listCalls.length <= 2 * 32 + 2, 'both waits are bounded');
+  assertNoSecret([PACKAGE_KEY, ...host.issuedKeys], captured, host.calls.filter(([, args]) => args[1] !== 'add'));
+});
+
+test('only the newest backup of .local is kept, so older keys do not stay on disk', async (t) => {
+  const staleKey = 'StaleKeyOfAnotherRegistration0123456789';
+  const host = await createHost({ localText: `mode: nftables\napi_key: ${staleKey}\n` });
+  t.after(host.cleanup);
+  await writeFile(`${host.bouncerConfigPath}.local.yunpanel-backup-2026-11-01T00-00-00-000Z`, 'mode: nftables\napi_key: AncientKeyFromAnEarlierRepair0123\n', { mode: 0o600 });
+  await writeFile(`${host.bouncerConfigPath}.id.yunpanel-backup-2026-11-01T00-00-00-000Z`, 'OldName\n', { mode: 0o600 });
+
+  // First repair: the stale key does not pull and is replaced.
+  await host.manager.ensureFirewallBouncer();
+  const firstKey = host.issuedKeys[0];
+  // Second repair: the new registration is revoked, so the next run registers again.
+  host.bouncers.get('FirewallBouncer-abcdef0123456789abcdef0123456789').revoked = true;
+  host.advanceClock(60_000);
+  const second = await host.manager.ensureFirewallBouncer();
+  assert.equal(second.registered, true);
+  const secondKey = host.issuedKeys[1];
+  assert.equal(await host.readLocal(), `mode: nftables\napi_key: ${secondKey}\n`);
+
+  const names = await readdir(host.dir);
+  const localBackups = names.filter((name) => name.startsWith('crowdsec-firewall-bouncer.yaml.local.yunpanel-backup-'));
+  assert.equal(localBackups.length, 1);
+  assert.equal(await readFile(path.join(host.dir, localBackups[0]), 'utf8'), `mode: nftables\napi_key: ${firstKey}\n`);
+  assert.equal((await stat(path.join(host.dir, localBackups[0]))).mode & 0o777, 0o600);
+  // .id was not rewritten in these runs; pruning .local backups leaves the .id backup alone.
+  assert.ok(names.includes('crowdsec-firewall-bouncer.yaml.id.yunpanel-backup-2026-11-01T00-00-00-000Z'));
+  assert.equal(names.some((name) => name.endsWith('.tmp')), false);
+  const localFiles = (await Promise.all(names.filter((name) => name.includes('.local'))
+    .map((name) => readFile(path.join(host.dir, name), 'utf8')))).join('\n');
+  assert.equal(localFiles.includes(staleKey), false);
+  assert.equal(localFiles.includes('AncientKeyFromAnEarlierRepair0123'), false);
+});
+
+test('rewriting .id keeps only its newest backup', async (t) => {
+  const host = await createHost({ idText: 'Bad Name With Spaces\n', registered: {} });
+  t.after(host.cleanup);
+  await writeFile(`${host.bouncerConfigPath}.id.yunpanel-backup-2026-11-01T00-00-00-000Z`, 'OldName\n', { mode: 0o600 });
+  const result = await host.manager.ensureFirewallBouncer();
+  assert.equal(result.bouncerName, 'yunpanel-firewall');
+  const names = await readdir(host.dir);
+  const idBackups = names.filter((name) => name.startsWith('crowdsec-firewall-bouncer.yaml.id.yunpanel-backup-'));
+  assert.equal(idBackups.length, 1);
+  assert.equal(await readFile(path.join(host.dir, idBackups[0]), 'utf8'), 'Bad Name With Spaces\n');
+  assert.equal(names.filter((name) => name.startsWith('crowdsec-firewall-bouncer.yaml.local.yunpanel-backup-')).length, 1);
 });
