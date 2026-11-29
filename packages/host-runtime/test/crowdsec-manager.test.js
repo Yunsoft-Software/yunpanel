@@ -34,6 +34,15 @@ test('inspectCrowdsec returns engine, bouncer, and conflict status', async () =>
       if (args[0] === 'is-enabled' && args[1] === 'fail2ban') {
         throw new Error('disabled');
       }
+      if (file === '/usr/sbin/ipset' && args.join(' ') === 'list -n') {
+        return { stdout: 'crowdsec-blacklists\ncrowdsec6-blacklists\n' };
+      }
+      if (file === '/usr/sbin/iptables' && args.join(' ') === '-S INPUT') {
+        return { stdout: '-P INPUT ACCEPT\n-A INPUT -m set --match-set crowdsec-blacklists src -j DROP\n' };
+      }
+      if (file === '/usr/sbin/iptables' && args.join(' ') === '-S DOCKER-USER') {
+        throw Object.assign(new Error('exit 1'), { stderr: 'iptables: No chain/target/match by that name.' });
+      }
       throw new Error(`Unexpected: ${file} ${args.join(' ')}`);
     },
   });
@@ -47,9 +56,13 @@ test('inspectCrowdsec returns engine, bouncer, and conflict status', async () =>
   assert.equal(inspected.bouncer.registered, true);
   assert.equal(inspected.bouncer.pulling, true);
   assert.equal(inspected.bouncer.lastPullAt, '2026-11-29T09:59:50Z');
+  assert.equal(inspected.bouncer.mode, 'iptables');
+  assert.deepEqual(inspected.bouncer.ipsets, { ipv4: 'crowdsec-blacklists', ipv6: 'crowdsec6-blacklists' });
+  assert.deepEqual(inspected.bouncer.chains, ['INPUT']);
+  assert.equal(inspected.bouncer.enforcing, true);
   assert.equal(inspected.bouncer.coversForwardedTraffic, false);
-  assert.deepEqual(inspected.bouncer.hooks, ['input']);
-  assert.deepEqual(inspected.bouncer.tables, { ipv4: 'crowdsec', ipv6: 'crowdsec6' });
+  assert.equal(Object.hasOwn(inspected.bouncer, 'tables'), false);
+  assert.equal(Object.hasOwn(inspected.bouncer, 'hooks'), false);
   assert.equal(inspected.conflicts.fail2banActive, false);
   assert.equal(inspected.conflicts.duplicateAuthorityDetected, false);
   assert.equal(inspected.healthy, true);
@@ -103,6 +116,81 @@ test('inspectCrowdsec falls back to the yunpanel-firewall name and never reports
   assert.equal(inspected.bouncer.pulling, false);
   assert.equal(inspected.bouncer.lastPullAt, '2026-11-29T09:59:59Z');
   assert.equal(inspected.healthy, false);
+});
+
+function enforcementManager({ sets, input, dockerUser }) {
+  const calls = [];
+  const manager = createCrowdsecManager({
+    readFileFn: async () => BOUNCER_ID,
+    nowFn: () => NOW,
+    execFn: async (file, args) => {
+      calls.push(`${file} ${args.join(' ')}`);
+      if (args[0] === 'version') return { stdout: 'version: v1.8.2\n' };
+      if (args.join(' ') === 'bouncers list -o json') {
+        return { stdout: JSON.stringify([{ name: BOUNCER_ID, last_pull: '2026-11-29T09:59:50Z' }]) };
+      }
+      if (args[1] === 'fail2ban') throw new Error('inactive');
+      if (file === '/usr/sbin/ipset') return { stdout: sets };
+      if (file === '/usr/sbin/iptables' && args[1] === 'INPUT') return { stdout: input };
+      if (file === '/usr/sbin/iptables' && args[1] === 'DOCKER-USER') {
+        if (dockerUser === null) throw Object.assign(new Error('exit 1'), { stderr: 'No chain/target/match' });
+        return { stdout: dockerUser };
+      }
+      if (args[0] === 'is-active' || args[0] === 'is-enabled') return { stdout: args[0] === 'is-active' ? 'active\n' : 'enabled\n' };
+      throw new Error(`Unexpected: ${file} ${args.join(' ')}`);
+    },
+  });
+  return { manager, calls };
+}
+
+const SETS = 'crowdsec-blacklists\ncrowdsec6-blacklists\n';
+const INPUT_RULE = '-P INPUT ACCEPT\n-A INPUT -m set --match-set crowdsec-blacklists src -j DROP\n';
+
+test('inspectCrowdsec reports DOCKER-USER coverage only when that chain carries the DROP rule', async () => {
+  const covered = await enforcementManager({
+    sets: SETS, input: INPUT_RULE, dockerUser: '-N DOCKER-USER\n-A DOCKER-USER -m set --match-set crowdsec-blacklists src -j DROP\n-A DOCKER-USER -j RETURN\n',
+  }).manager.inspectCrowdsec();
+  assert.deepEqual(covered.bouncer.chains, ['INPUT', 'DOCKER-USER']);
+  assert.equal(covered.bouncer.coversForwardedTraffic, true);
+  assert.equal(covered.healthy, true);
+
+  const uncovered = await enforcementManager({ sets: SETS, input: INPUT_RULE, dockerUser: '-N DOCKER-USER\n-A DOCKER-USER -j RETURN\n' }).manager.inspectCrowdsec();
+  assert.deepEqual(uncovered.bouncer.chains, ['INPUT']);
+  assert.equal(uncovered.bouncer.coversForwardedTraffic, false);
+  assert.equal(uncovered.bouncer.enforcing, true);
+  assert.equal(uncovered.healthy, true);
+});
+
+test('inspectCrowdsec is unhealthy while a pulling bouncer has no ipsets or no INPUT DROP rule', async () => {
+  for (const [sets, input] of [
+    ['crowdsec-blacklists\n', INPUT_RULE],
+    ['crowdsec-blacklists-old\ncrowdsec6-blacklists\n', INPUT_RULE],
+    [SETS, '-P INPUT ACCEPT\n-A INPUT -m set --match-set crowdsec-blacklists dst -j DROP\n'],
+  ]) {
+    const inspected = await enforcementManager({ sets, input, dockerUser: null }).manager.inspectCrowdsec();
+    assert.equal(inspected.bouncer.pulling, true);
+    assert.equal(inspected.bouncer.enforcing, false);
+    assert.equal(inspected.healthy, false);
+  }
+});
+
+test('inspectCrowdsec does not run firewall commands for an inactive bouncer', async () => {
+  const calls = [];
+  const manager = createCrowdsecManager({
+    readFileFn: async () => BOUNCER_ID,
+    nowFn: () => NOW,
+    execFn: async (file, args) => {
+      calls.push(file);
+      if (args[0] === 'version') return { stdout: 'version: v1.8.2\n' };
+      if (args.join(' ') === 'bouncers list -o json') return { stdout: '[]' };
+      if (args[1] === 'crowdsec') return { stdout: args[0] === 'is-active' ? 'active\n' : 'enabled\n' };
+      throw Object.assign(new Error('inactive'), { stdout: 'inactive\n' });
+    },
+  });
+  const inspected = await manager.inspectCrowdsec();
+  assert.equal(inspected.bouncer.enforcing, false);
+  assert.deepEqual(inspected.bouncer.chains, []);
+  assert.equal(calls.some((file) => file === '/usr/sbin/ipset' || file === '/usr/sbin/iptables'), false);
 });
 
 test('inspectCrowdsec detects fail2ban conflict (duplicate authority)', async () => {

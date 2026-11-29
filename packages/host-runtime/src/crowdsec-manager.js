@@ -8,6 +8,9 @@ import {
   DEFAULT_FIREWALL_BOUNCER_NAME,
   DEFAULT_PULL_MAX_AGE_MS,
   FIREWALL_BOUNCER_LAYOUT,
+  inspectFirewallEnforcement,
+  IPSET_PATH,
+  IPTABLES_PATH,
   parseBouncerList,
 } from './crowdsec-protection-manager.js';
 
@@ -54,6 +57,8 @@ const DURATION_REGEX = /^[0-9]+[smhd]$/;
 export function createCrowdsecManager({
   cscliPath = '/usr/bin/cscli',
   systemctlPath = '/bin/systemctl',
+  iptablesPath = IPTABLES_PATH,
+  ipsetPath = IPSET_PATH,
   execFn = execFileSafe,
   readFileFn = readFile,
   bouncerIdPath = `${CROWDSEC_FIREWALL_BOUNCER_CONFIG_PATH}.id`,
@@ -128,9 +133,14 @@ export function createCrowdsecManager({
       ? await inspectBouncerPull()
       : { name: null, registered: false, pulling: false, lastPullAt: null };
     const pulling = bouncerService.active && pull.pulling;
+    // A pulling bouncer blocks nothing unless its ipsets and DROP rules are in the kernel.
+    const enforcement = bouncerService.active
+      ? await inspectFirewallEnforcement({ execFn, iptablesPath, ipsetPath })
+      : { chains: [], enforcing: false };
 
     const duplicateAuthorityDetected = fail2banService.active;
-    const healthy = engineService.active && bouncerService.active && pulling && !duplicateAuthorityDetected;
+    const healthy = engineService.active && bouncerService.active && pulling && enforcement.enforcing
+      && !duplicateAuthorityDetected;
 
     return Object.freeze({
       engine: Object.freeze({
@@ -149,10 +159,12 @@ export function createCrowdsecManager({
         pulling,
         lastPullAt: pull.lastPullAt,
         mode: FIREWALL_BOUNCER_LAYOUT.mode,
-        tables: FIREWALL_BOUNCER_LAYOUT.tables,
-        hooks: FIREWALL_BOUNCER_LAYOUT.hooks,
-        // Ubuntu 0.0.25 has no forward hook: ports published by Docker are not covered by this bouncer.
-        coversForwardedTraffic: FIREWALL_BOUNCER_LAYOUT.coversForwardedTraffic,
+        ipsets: FIREWALL_BOUNCER_LAYOUT.ipsets,
+        // Chains that carry the bouncer's DROP rule right now.
+        chains: Object.freeze([...enforcement.chains]),
+        enforcing: enforcement.enforcing,
+        // Ports published by Docker are covered only through the DOCKER-USER chain.
+        coversForwardedTraffic: enforcement.chains.includes(FIREWALL_BOUNCER_LAYOUT.dockerChain),
       }),
       conflicts: Object.freeze({
         fail2banActive: fail2banService.active,

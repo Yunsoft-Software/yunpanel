@@ -1,10 +1,36 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import {
   createNftablesManager,
   createCrowdsecManager,
   NftablesManagerError,
 } from '@yunpanel/host-runtime';
 import { renderNftablesConfig } from '@yunpanel/config-templates';
+
+const execFileAsync = promisify(execFile);
+const IPV4_SET = 'crowdsec-blacklists';
+const IPV6_SET = 'crowdsec6-blacklists';
+
+/**
+ * Members of a CrowdSec ipset, from `ipset list <set>`: the lines after `Members:`, first field only
+ * (`198.51.100.99 timeout 3599`). Addresses are compared exactly; a byte-reversed IPv4 is not a match.
+ */
+async function ipsetMembers(setName) {
+  const { stdout } = await execFileAsync('/usr/sbin/ipset', ['list', setName], { encoding: 'utf8', env: { ...process.env, LC_ALL: 'C' } });
+  const lines = stdout.split(/\r?\n/);
+  const start = lines.findIndex((line) => line.trim() === 'Members:');
+  assert.ok(start >= 0, `ipset ${setName} output has no Members section`);
+  return new Set(lines.slice(start + 1).map((line) => line.trim().split(/\s+/)[0]).filter(Boolean));
+}
+
+async function waitForIpsetMembership(setName, address, present) {
+  for (let i = 0; i < 15; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    if ((await ipsetMembers(setName)).has(address) === present) return i + 1;
+  }
+  return null;
+}
 
 async function runLiveAcceptance() {
   console.log('=== STARTING NFTABLES & CROWDSEC LIVE ACCEPTANCE ===\n');
@@ -133,14 +159,16 @@ table inet broken {
   assert.equal(csStatus.engine.active, true, 'CrowdSec engine must be active');
   assert.equal(csStatus.bouncer.active, true, 'CrowdSec firewall bouncer must be active');
   assert.equal(csStatus.conflicts.fail2banActive, false, 'fail2ban must not be active');
+  assert.equal(csStatus.bouncer.mode, 'iptables', 'CrowdSec firewall bouncer must run in iptables mode');
+  assert.equal(csStatus.bouncer.enforcing, true, 'CrowdSec ipsets and the INPUT DROP rule must exist');
   assert.equal(csStatus.healthy, true, 'CrowdSec must be healthy');
   console.log('✓ CrowdSec inspection passed.\n');
 
-  // 8. Test Decisions: Add, Verify in nftables, and Delete
-  console.log('--- 8. Testing CrowdSec Decisions (IPv4 & IPv6) ---');
+  // 8. Test Decisions: Add, verify the real addresses in the ipsets, and Delete
+  console.log('--- 8. Testing CrowdSec Decisions in ipsets (IPv4 & IPv6) ---');
   const testIp4 = '198.51.100.99';
   const testIp6 = '2001:db8::99';
-  // Note: Ubuntu 24.04 crowdsec-firewall-bouncer 0.0.25 writes to nftables netlink in little-endian order on x86_64
+  // The nftables backend of this bouncer stored IPv4 elements byte-reversed; the ipset must hold the real address.
   const testIp4Reversed = testIp4.split('.').reverse().join('.');
 
   console.log(`Adding IPv4 ban decision for ${testIp4}...`);
@@ -173,25 +201,14 @@ table inet broken {
   console.log(`✓ Found decisions in cscli: IPv4 ID=${foundIp4.id}, IPv6 ID=${foundIp6.id}`);
 
   // Wait for bouncer polling interval (update_frequency: 10s)
-  console.log('Waiting for CrowdSec firewall bouncer to sync with nftables sets (up to 15s)...');
-  let synced = false;
-  for (let i = 0; i < 15; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    const ruleset = await nftManager.getLiveRuleset();
-    if (ruleset.includes(testIp4) || ruleset.includes(testIp4Reversed)) {
-      synced = true;
-      console.log(`✓ Decision synced to nftables after ${i + 1} seconds.`);
-      break;
-    }
-  }
-  assert.equal(synced, true, 'CrowdSec firewall bouncer must sync banned IP to nftables sets');
-
-  // Verify decisions in live nftables ruleset
-  console.log('Verifying decisions in kernel nftables sets...');
-  const currentRuleset = await nftManager.getLiveRuleset();
-  const hasIp4 = currentRuleset.includes(testIp4) || currentRuleset.includes(testIp4Reversed);
-  assert.ok(hasIp4, `Kernel nftables ruleset must contain banned IPv4 (${testIp4} or ${testIp4Reversed})`);
-  console.log('✓ Verified IPv4 is present in nftables kernel sets!');
+  console.log('Waiting for CrowdSec firewall bouncer to add the addresses to its ipsets (up to 15s)...');
+  const addedAfter4 = await waitForIpsetMembership(IPV4_SET, testIp4, true);
+  assert.ok(addedAfter4, `ipset ${IPV4_SET} must contain the banned IPv4 ${testIp4}`);
+  console.log(`✓ ${testIp4} is in ${IPV4_SET} after ${addedAfter4} seconds.`);
+  assert.equal((await ipsetMembers(IPV4_SET)).has(testIp4Reversed), false, `ipset ${IPV4_SET} must not contain the byte-reversed ${testIp4Reversed}`);
+  const addedAfter6 = await waitForIpsetMembership(IPV6_SET, testIp6, true);
+  assert.ok(addedAfter6, `ipset ${IPV6_SET} must contain the banned IPv6 ${testIp6}`);
+  console.log(`✓ ${testIp6} is in ${IPV6_SET}.`);
 
   // Delete test decisions
   console.log(`Deleting decision for ${testIp4}...`);
@@ -203,19 +220,10 @@ table inet broken {
   assert.equal(delRes6.success, true);
 
   // Wait for bouncer deletion sync
-  console.log('Waiting for CrowdSec firewall bouncer to remove IP from nftables sets (up to 15s)...');
-  let removed = false;
-  for (let i = 0; i < 15; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    const ruleset = await nftManager.getLiveRuleset();
-    if (!ruleset.includes(testIp4) && !ruleset.includes(testIp4Reversed)) {
-      removed = true;
-      console.log(`✓ Decision removed from nftables after ${i + 1} seconds.`);
-      break;
-    }
-  }
-  assert.equal(removed, true, 'CrowdSec firewall bouncer must remove deleted IP from nftables sets');
-  console.log('✓ Verified both test IPs successfully removed from nftables kernel sets!\n');
+  console.log('Waiting for CrowdSec firewall bouncer to remove the addresses from its ipsets (up to 15s)...');
+  assert.ok(await waitForIpsetMembership(IPV4_SET, testIp4, false), `ipset ${IPV4_SET} must drop the deleted IPv4 ${testIp4}`);
+  assert.ok(await waitForIpsetMembership(IPV6_SET, testIp6, false), `ipset ${IPV6_SET} must drop the deleted IPv6 ${testIp6}`);
+  console.log('✓ Verified both test IPs were removed from the CrowdSec ipsets!\n');
 
   // 9. Verify Metrics and Alerts
   console.log('--- 9. Checking CrowdSec Metrics and Alerts ---');

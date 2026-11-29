@@ -27,7 +27,7 @@ const POLICY = new Map([
   ['memcached', definition(['memcached'], ['memcached.service'])],
   ['netdata', definition(['netdata'], ['netdata.service'], true)],
   ['goaccess', definition(['goaccess'], [], true)],
-  ['crowdsec', definition(['crowdsec', 'crowdsec-firewall-bouncer'], ['crowdsec.service', 'crowdsec-firewall-bouncer.service'], true)],
+  ['crowdsec', definition(['crowdsec', 'crowdsec-firewall-bouncer', 'ipset'], ['crowdsec.service', 'crowdsec-firewall-bouncer.service'], true)],
 ]);
 
 if (POLICY.size !== MANAGED_SERVICE_IDS.length || MANAGED_SERVICE_IDS.some((id) => !POLICY.has(id))) {

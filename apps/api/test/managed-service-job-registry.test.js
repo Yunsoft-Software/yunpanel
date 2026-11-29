@@ -18,7 +18,7 @@ const servicePackages = {
   memcached: ['memcached'],
   netdata: ['netdata'],
   goaccess: ['goaccess'],
-  crowdsec: ['crowdsec', 'crowdsec-firewall-bouncer'],
+  crowdsec: ['crowdsec', 'crowdsec-firewall-bouncer', 'ipset'],
 };
 const serviceUnits = { redis: ['redis-server.service'], crowdsec: ['crowdsec.service', 'crowdsec-firewall-bouncer.service'] };
 

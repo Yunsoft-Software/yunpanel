@@ -159,7 +159,7 @@ const SERVICE_CATALOG = Object.freeze([
     id: 'crowdsec',
     label: 'CrowdSec saldırı koruması',
     category: 'security',
-    packages: ['crowdsec', 'crowdsec-firewall-bouncer'],
+    packages: ['crowdsec', 'crowdsec-firewall-bouncer', 'ipset'],
     units: ['crowdsec.service', 'crowdsec-firewall-bouncer.service'],
     configurationChecks: [{ file: '/usr/bin/cscli', args: ['version'] }],
   }),
