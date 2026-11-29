@@ -26,6 +26,17 @@ const DEFAULT_CONFIG = [
   '    profiles_path: /etc/crowdsec/profiles.yaml',
   '',
 ].join('\n');
+// systemd drop-in for crowdsec-firewall-bouncer.service: start after Docker, retry a failed start.
+const BOUNCER_DROP_IN = [
+  '# Managed by YunPanel: start after Docker (DOCKER-USER chain) and retry a failed start.',
+  '[Unit]',
+  'After=docker.service',
+  '',
+  '[Service]',
+  'Restart=on-failure',
+  'RestartSec=5s',
+  '',
+].join('\n');
 
 /**
  * Simulated host: the bouncer registry behaves like `cscli bouncers`, and the firewall bouncer only
@@ -39,6 +50,9 @@ async function createHost({
   bouncerPulls = true,
   bouncerInstallsRules = true,
   dockerInstalled = false,
+  dockerIpv6 = dockerInstalled,
+  dropInText = BOUNCER_DROP_IN,
+  daemonReloadFails = false,
   scenarioInstalled = true,
   reloadFails = false,
   managerOptions = {},
@@ -56,6 +70,15 @@ async function createHost({
   await writeFile(bouncerConfigPath, 'mode: ${BACKEND}\napi_url: http://127.0.0.1:8080/\napi_key: ${API_KEY}\n');
   if (localText !== null) await writeFile(`${bouncerConfigPath}.local`, localText, { mode: 0o600 });
   if (idText !== null) await writeFile(`${bouncerConfigPath}.id`, idText, { mode: 0o600 });
+  const dropInDir = path.join(dir, 'crowdsec-firewall-bouncer.service.d');
+  const dropInPath = path.join(dropInDir, 'yunpanel.conf');
+  if (dropInText !== null) {
+    await mkdir(dropInDir);
+    await writeFile(dropInPath, dropInText, { mode: 0o644 });
+  }
+  // Drop-in content each bouncer start saw, and whether systemd had reloaded it by then.
+  const starts = [];
+  let unitLoaded = dropInText;
 
   let clock = Date.parse('2026-11-29T10:00:00Z');
   let keyCounter = 0;
@@ -69,6 +92,7 @@ async function createHost({
   const firewall = {
     sets: new Set(['docker-unrelated', 'crowdsec-blacklists-old']),
     chains: new Map([['INPUT', []], ...(dockerInstalled ? [['DOCKER-USER', []]] : [])]),
+    chains6: new Map([['INPUT', []], ...(dockerIpv6 ? [['DOCKER-USER', []]] : [])]),
   };
   const dropRule = (chain) => `-A ${chain} -m set --match-set crowdsec-blacklists src -j DROP`;
 
@@ -127,7 +151,13 @@ async function createHost({
       return { stdout: '' };
     }
     // `enable --now` starts a stopped unit only; `restart` always re-reads the configuration.
+    if (file === '/usr/bin/systemctl' && args.join(' ') === 'daemon-reload') {
+      if (daemonReloadFails) throw Object.assign(new Error('reload failed'), { stderr: 'Failed to reload daemon' });
+      unitLoaded = await readFile(dropInPath, 'utf8').catch(() => null);
+      return { stdout: '' };
+    }
     if (file === '/usr/bin/systemctl' && (args[0] === 'enable' || args[0] === 'restart')) {
+      starts.push({ command: args[0], dropIn: unitLoaded });
       if (args[0] === 'restart' || !bouncerStarted) await bouncerReadsConfig();
       bouncerStarted = true;
       return { stdout: '' };
@@ -141,6 +171,12 @@ async function createHost({
       const head = args[1] === 'INPUT' ? '-P INPUT ACCEPT' : `-N ${args[1]}`;
       return { stdout: `${[head, ...rules, `-A ${args[1]} -j RETURN`].join('\n')}\n` };
     }
+    if (file === '/usr/sbin/ip6tables' && args[0] === '-S' && args.length === 2) {
+      const rules = firewall.chains6.get(args[1]);
+      if (!rules) throw Object.assign(new Error('exit 1'), { stderr: 'ip6tables: No chain/target/match by that name.' });
+      const head = args[1] === 'INPUT' ? '-P INPUT ACCEPT' : `-N ${args[1]}`;
+      return { stdout: `${[head, ...rules].join('\n')}\n` };
+    }
     throw new Error(`unexpected command ${file} ${args.join(' ')}`);
   };
 
@@ -148,6 +184,7 @@ async function createHost({
     configPath,
     bouncerConfigPath,
     scenariosDir,
+    bouncerUnitDropInPath: dropInPath,
     execFn,
     nowFn: () => clock,
     sleepFn: async (ms) => { clock += ms; },
@@ -157,6 +194,8 @@ async function createHost({
   });
   return {
     dir, configPath, bouncerConfigPath, scenariosDir, scenarioPath, manager, calls, bouncers, issuedKeys, firewall,
+    dropInDir, dropInPath, starts,
+    readDropIn: () => readFile(dropInPath, 'utf8'),
     advanceClock: (ms) => { clock += ms; },
     setReloadFails: (value) => { reloadFailing = value; },
     readLocal: () => readFile(`${bouncerConfigPath}.local`, 'utf8'),
@@ -370,6 +409,7 @@ test('registration command failures never echo command output', async (t) => {
     configPath: host.configPath,
     bouncerConfigPath: host.bouncerConfigPath,
     scenariosDir: host.scenariosDir,
+    bouncerUnitDropInPath: host.dropInPath,
     execFn: async (file, args) => {
       if (args.join(' ') === 'bouncers list -o json') return { stdout: '[]' };
       throw Object.assign(new Error('failed LeakedKeyMaterial0123456789'), { stdout: 'LeakedKeyMaterial0123456789', stderr: 'LeakedKeyMaterial0123456789' });
@@ -834,4 +874,117 @@ test('renderLocalOverride replaces every managed key, chain lists in any form in
     renderLocalOverride(previous, { apiKey: PACKAGE_KEY, apiUrl: null, chains: ['INPUT', 'DOCKER-USER'] }),
     `mode: iptables\napi_key: ${PACKAGE_KEY}\niptables_chains:\n  - INPUT\n  - DOCKER-USER\nlog_level: info\ndeny_log: true\n`,
   );
+});
+
+test('DOCKER-USER is used only when both iptables and ip6tables have the chain', async (t) => {
+  const host = await createHost({ localText: LOCAL_WITH_DOCKER, dockerInstalled: true, dockerIpv6: false });
+  t.after(host.cleanup);
+  const result = await host.manager.ensureFirewallBouncer();
+  assert.deepEqual(result.chains, ['INPUT']);
+  assert.equal(result.coversForwardedTraffic, false);
+  assert.equal(await host.readLocal(), LOCAL_INPUT_ONLY);
+  assert.equal(restarts(host.calls).length, 1);
+  const commands = commandsOf(host.calls);
+  assert.ok(commands.includes('iptables -S DOCKER-USER'));
+  assert.ok(commands.includes('ip6tables -S DOCKER-USER'));
+
+  const both = await createHost({ dockerInstalled: true });
+  t.after(both.cleanup);
+  const withDocker = await both.manager.ensureFirewallBouncer();
+  assert.deepEqual(withDocker.chains, ['INPUT', 'DOCKER-USER']);
+  assert.ok(commandsOf(both.calls).includes('ip6tables -S DOCKER-USER'));
+
+  const noDocker = await createHost();
+  t.after(noDocker.cleanup);
+  const withoutDocker = await noDocker.manager.ensureFirewallBouncer();
+  assert.deepEqual(withoutDocker.chains, ['INPUT']);
+  // No IPv4 chain: ip6tables is not consulted.
+  assert.equal(commandsOf(noDocker.calls).includes('ip6tables -S DOCKER-USER'), false);
+});
+
+test('a missing unit drop-in is written before the bouncer starts and systemd reloads it once', async (t) => {
+  const host = await createHost({ dropInText: null });
+  t.after(host.cleanup);
+  const captured = await captureConsole(() => host.manager.ensureFirewallBouncer());
+  assert.equal(captured.error, undefined);
+  assert.equal(captured.value.changed, true);
+  assert.equal(captured.value.sideEffects, true);
+  assert.equal(captured.value.registered, false);
+  assert.equal(await host.readDropIn(), BOUNCER_DROP_IN);
+  assert.match(BOUNCER_DROP_IN, /\[Unit\]\nAfter=docker\.service\n/);
+  assert.match(BOUNCER_DROP_IN, /\[Service\]\nRestart=on-failure\nRestartSec=5s\n/);
+  assert.equal(/Wants=|Requires=/.test(BOUNCER_DROP_IN), false);
+  assert.equal((await stat(host.dropInPath)).mode & 0o777, 0o644);
+  assert.equal((await readdir(host.dropInDir)).some((name) => name.endsWith('.tmp')), false);
+  const commands = commandsOf(host.calls);
+  assert.equal(commands.filter((entry) => entry === 'systemctl daemon-reload').length, 1);
+  assert.ok(commands.indexOf('systemctl daemon-reload') < commands.indexOf('systemctl enable --now crowdsec-firewall-bouncer.service'));
+  assert.deepEqual(host.starts[0], { command: 'enable', dropIn: BOUNCER_DROP_IN });
+  assertNoSecret([PACKAGE_KEY], captured, host.calls);
+  assert.equal(JSON.stringify(captured.value).includes(host.dropInPath), false);
+
+  host.calls.length = 0;
+  const second = await host.manager.ensureFirewallBouncer();
+  assert.equal(second.changed, false);
+  assert.equal(commandsOf(host.calls).includes('systemctl daemon-reload'), false);
+});
+
+test('an unchanged unit drop-in is not written and systemd is not reloaded', async (t) => {
+  const writes = [];
+  const host = await createHost({
+    managerOptions: { writeFileFn: async (...args) => { writes.push(args[0]); return writeFile(...args); } },
+  });
+  t.after(host.cleanup);
+  const result = await host.manager.ensureFirewallBouncer();
+  assert.equal(result.changed, false);
+  assert.equal(writes.length, 0);
+  assert.equal(commandsOf(host.calls).includes('systemctl daemon-reload'), false);
+  assert.equal(await host.readDropIn(), BOUNCER_DROP_IN);
+});
+
+test('a different unit drop-in is replaced atomically, reloaded once, before the restart that applies .local', async (t) => {
+  const host = await createHost({
+    dropInText: '[Unit]\nAfter=docker.service\nWants=docker.service\n\n[Service]\nRestart=always\n',
+    localText: LOCAL_WITH_DOCKER,
+  });
+  t.after(host.cleanup);
+  const result = await host.manager.ensureFirewallBouncer();
+  assert.equal(result.changed, true);
+  assert.equal(await host.readDropIn(), BOUNCER_DROP_IN);
+  assert.equal((await readdir(host.dropInDir)).some((name) => name.endsWith('.tmp')), false);
+  const commands = commandsOf(host.calls);
+  assert.equal(commands.filter((entry) => entry === 'systemctl daemon-reload').length, 1);
+  assert.ok(commands.indexOf('systemctl daemon-reload') < commands.indexOf('systemctl enable --now crowdsec-firewall-bouncer.service'));
+  assert.ok(commands.indexOf('systemctl daemon-reload') < commands.indexOf('systemctl restart crowdsec-firewall-bouncer.service'));
+  assert.ok(host.starts.length >= 2);
+  assert.ok(host.starts.every((start) => start.dropIn === BOUNCER_DROP_IN));
+});
+
+test('a failed systemd reload stops before the bouncer starts and reports no host output', async (t) => {
+  const host = await createHost({ dropInText: null, daemonReloadFails: true });
+  t.after(host.cleanup);
+  const captured = await captureConsole(() => host.manager.ensureFirewallBouncer());
+  assert.equal(captured.error?.code, 'crowdsec_bouncer_enable_failed');
+  assert.equal(/Failed to reload daemon|reload failed/.test(captured.error.message), false);
+  const commands = commandsOf(host.calls);
+  assert.equal(commands.some((entry) => entry.startsWith('systemctl enable') || entry.startsWith('systemctl restart')), false);
+  assertNoSecret([PACKAGE_KEY], captured, host.calls);
+});
+
+test('a drop-in that cannot be written fails with the bouncer config write code', async (t) => {
+  const host = await createHost({
+    dropInText: null,
+    managerOptions: {
+      writeFileFn: async (target, ...rest) => {
+        if (String(target).includes('yunpanel.conf')) throw Object.assign(new Error('EACCES PRIVATE'), { code: 'EACCES' });
+        return writeFile(target, ...rest);
+      },
+    },
+  });
+  t.after(host.cleanup);
+  const captured = await captureConsole(() => host.manager.ensureFirewallBouncer());
+  assert.equal(captured.error?.code, 'crowdsec_bouncer_config_write_failed');
+  assert.equal(captured.error.message.includes('PRIVATE'), false);
+  assert.equal(commandsOf(host.calls).some((entry) => entry === 'systemctl daemon-reload' || entry.startsWith('systemctl enable')), false);
+  await assert.rejects(stat(host.dropInPath), { code: 'ENOENT' });
 });

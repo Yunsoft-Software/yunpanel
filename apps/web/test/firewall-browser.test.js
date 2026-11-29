@@ -467,6 +467,7 @@ function crowdsecInstallResult() {
     packages: [
       { packageName: 'crowdsec', installed: true, version: '1.4.6-6ubuntu0.24.04.1' },
       { packageName: 'crowdsec-firewall-bouncer', installed: true, version: '0.0.25-3ubuntu0.24.04.3' },
+      { packageName: 'ipset', installed: true, version: '7.19-1ubuntu2' },
     ],
     units: [unit('crowdsec.service'), unit('crowdsec-firewall-bouncer.service')],
     health: { status: 'ready', configuration: 'valid' },

@@ -89,6 +89,7 @@ async function createCrowdsecHost() {
       return { stdout: '' };
     }
     if (command === 'systemctl' && args[0] === 'reload') return { stdout: '' };
+    if (command === 'systemctl' && args.join(' ') === 'daemon-reload') return { stdout: '' };
     // iptables + ipset layout probes of the firewall bouncer: sets exist and INPUT drops them; no Docker.
     if (command === 'ipset') return { stdout: 'crowdsec-blacklists\ncrowdsec6-blacklists\n' };
     if ((command === 'iptables' || command === 'ip6tables') && args.join(' ') === '-S INPUT') {
@@ -103,6 +104,7 @@ async function createCrowdsecHost() {
     configPath,
     bouncerConfigPath,
     scenariosDir: path.join(dir, 'scenarios'),
+    bouncerUnitDropInPath: path.join(dir, 'crowdsec-firewall-bouncer.service.d', 'yunpanel.conf'),
     execFn: exec,
     nowFn: () => clock,
     sleepFn: async (ms) => { clock += ms; },
