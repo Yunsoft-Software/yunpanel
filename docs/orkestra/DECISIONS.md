@@ -88,3 +88,8 @@
 ## 2026-11-28 · Tasarım düzeltmeleri
 - **Karar:** `.28` panel gezisinde bulunan tasarım sorunları T977–T981 görevleriyle düzeltilir ([görevler](../gorevler/tasarim-20261128.md)). İş arayüz katmanındadır; davranış, API ve onay akışları değişmez. İşi senior'ın başlattığı Claude alt ajanları ayrı worktree'lerde yapar; senior birleştirir, doğrular ve `.28`'de ekran görüntüleriyle karşılaştırır.
 - **Onaylayan:** İNSAN (28-11-2026 sohbet: "Evet, başla")
+
+## 2026-11-29 · Saldırı koruması (ödemeye açılmadan önce)
+- **Karar:** Online ödemeye açılmadan önce saldırı koruması T985–T989 görevleriyle tamamlanır ([görevler](../gorevler/koruma-20261129.md)). CrowdSec ve ağ engelleyicisi Ubuntu deposundaki `crowdsec` ve `crowdsec-firewall-bouncer` paketleriyle panelin yönetilen hizmet kataloğundan kurulur; engelleyici kendi nftables tablolarını (`ip crowdsec`, `ip6 crowdsec6`) input ve forward kancalarıyla kullanır, YunPanel ve Docker tablolarına dokunmaz. WordPress giriş denemeleri hem Nginx hız sınırıyla (http düzeyinde tek yönetilen dosya) hem paketle gelen YunPanel CrowdSec senaryosuyla durdurulur; hub'dan indirme yapılmaz. WAF gözlem modunda kalır; engelleme moduna geçiş bu kapsamda değil.
+- **Gerekçe:** `.28`'de CrowdSec saldırıları tespit edip yasak kararı veriyor ama engelleyici kurulu olmadığı için hiçbir yasak uygulanmıyor (panelden elle eklenen yasak dahil). WordPress'e tek IP'den 1.447 giriş denemesi hiç fark edilmedi. Panel paketi korumayı kurmuyor, yalnız durumunu okuyor.
+- **Onaylayan:** İNSAN (29-11-2026 sohbet: "Evet, başla")
