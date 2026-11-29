@@ -13,7 +13,7 @@ test('managed service catalog covers the hosting service groups without arbitrar
   assert.deepEqual(managedServicePolicy.services.map((entry) => entry.id), [
     'nginx', 'mariadb', 'mysql', 'docker', 'cron', 'postfix', 'dovecot', 'rspamd',
     'roundcube', 'phpmyadmin', 'elfinder', 'restic', 'rclone', 'postsrsd', 'redis', 'memcached',
-    'netdata', 'goaccess',
+    'netdata', 'goaccess', 'crowdsec',
   ]);
   assert.deepEqual(managedServicePolicy.actions, ['start', 'stop', 'restart']);
   for (const entry of managedServicePolicy.services) {
@@ -495,4 +495,105 @@ test('unknown service identifiers fail closed before a command is executed', asy
     (error) => error instanceof ManagedServiceError && error.code === 'unsupported_managed_service',
   );
   assert.equal(calls, 0);
+});
+
+const FAIL2BAN_NOT_FOUND = 'LoadState=not-found\nActiveState=inactive\nSubState=dead\nUnitFileState=\n';
+const FAIL2BAN_ENABLED = 'LoadState=loaded\nActiveState=active\nSubState=running\nUnitFileState=enabled\n';
+
+function crowdsecHost({ fail2ban = FAIL2BAN_NOT_FOUND, installedAtStart = false } = {}) {
+  const calls = [];
+  const installed = new Set(installedAtStart ? ['crowdsec', 'crowdsec-firewall-bouncer'] : []);
+  const active = new Set();
+  const run = async (file, args) => {
+    calls.push([file, args]);
+    if (file === '/usr/bin/dpkg-query') {
+      const packageName = args.at(-1);
+      if (!installed.has(packageName)) throw new Error('not installed');
+      return { stdout: 'install ok installed\t1.8.2' };
+    }
+    if (file === '/usr/bin/apt-get' && args[0] === 'install') {
+      for (const packageName of args.slice(3)) installed.add(packageName);
+      return { stdout: '' };
+    }
+    if (file === '/usr/bin/apt-get' || file === '/usr/bin/cscli') return { stdout: '' };
+    if (file === '/usr/bin/systemctl' && args[0] === 'show' && args[1] === 'fail2ban.service') return { stdout: fail2ban };
+    if (file === '/usr/bin/systemctl' && args[0] === 'show') return { stdout: active.has(args[1]) ? ACTIVE_UNIT : INACTIVE_UNIT };
+    if (file === '/usr/bin/systemctl' && args[0] === 'enable') { active.add(args[2]); return { stdout: '' }; }
+    throw new Error('unexpected command');
+  };
+  return { calls, installed, active, run };
+}
+
+test('crowdsec catalog entry installs the engine and firewall bouncer from the distro archive', () => {
+  const crowdsec = managedServicePolicy.services.find((entry) => entry.id === 'crowdsec');
+  assert.equal(crowdsec.label, 'CrowdSec saldırı koruması');
+  assert.equal(crowdsec.category, 'security');
+  assert.deepEqual(crowdsec.packages, ['crowdsec', 'crowdsec-firewall-bouncer']);
+  assert.deepEqual(crowdsec.units, ['crowdsec.service', 'crowdsec-firewall-bouncer.service']);
+});
+
+test('crowdsec install is refused while fail2ban is enabled, before any package command', async () => {
+  for (const fail2ban of [FAIL2BAN_ENABLED, 'LoadState=loaded\nActiveState=inactive\nSubState=dead\nUnitFileState=enabled\n']) {
+    const host = crowdsecHost({ fail2ban });
+    let configured = false;
+    const manager = createManagedServiceManager({
+      run: host.run,
+      configureCrowdsec: async () => { configured = true; return { ready: true, pulling: true }; },
+    });
+    await assert.rejects(
+      manager.install('crowdsec'),
+      (error) => error instanceof ManagedServiceError && error.code === 'crowdsec_fail2ban_conflict',
+    );
+    assert.equal(host.calls.some(([file]) => file === '/usr/bin/apt-get'), false);
+    assert.equal(configured, false);
+  }
+});
+
+test('crowdsec install starts the engine, then hands the bouncer to the protection step', async () => {
+  const host = crowdsecHost();
+  const order = [];
+  const manager = createManagedServiceManager({
+    run: async (file, args) => {
+      if (file === '/usr/bin/systemctl' && args[0] === 'enable') order.push(`enable ${args[2]}`);
+      return host.run(file, args);
+    },
+    configureCrowdsec: async () => {
+      order.push('configure');
+      host.active.add('crowdsec-firewall-bouncer.service');
+      return { applied: true, ready: true, pulling: true, sideEffects: false, bouncerName: 'FirewallBouncer-x', coversForwardedTraffic: false };
+    },
+  });
+  const result = await manager.install('crowdsec');
+  assert.deepEqual(order, ['enable crowdsec.service', 'configure']);
+  assert.equal(result.installed, true);
+  assert.equal(result.active, true);
+  assert.equal(result.changed, true);
+  assert.equal(result.configurationResult.pulling, true);
+  assert.deepEqual(host.calls.find(([file, args]) => file === '/usr/bin/apt-get' && args[0] === 'install')?.[1], [
+    'install', '--yes', '--no-install-recommends', 'crowdsec', 'crowdsec-firewall-bouncer',
+  ]);
+
+  const rerun = await manager.install('crowdsec');
+  assert.equal(rerun.changed, false);
+  assert.equal(host.calls.filter(([file, args]) => file === '/usr/bin/apt-get' && args[0] === 'install').length, 1);
+});
+
+test('crowdsec install fails when the protection step is missing, fails or does not confirm pulling', async () => {
+  const secret = 'Zx9SECRETbouncerKEY0123456789abcd';
+  const cases = [
+    [null, 'crowdsec_protection_unavailable'],
+    [async () => ({ ready: true, pulling: false }), 'crowdsec_protection_result_unverified'],
+    [async () => { throw Object.assign(new Error(`stderr ${secret}`), { code: 'crowdsec_bouncer_not_pulling' }); }, 'crowdsec_bouncer_not_pulling'],
+    [async () => { throw Object.assign(new Error(`stderr ${secret}`), { code: 'EACCES' }); }, 'crowdsec_protection_failed'],
+  ];
+  for (const [configureCrowdsec, code] of cases) {
+    const host = crowdsecHost({ installedAtStart: true });
+    const manager = createManagedServiceManager({ run: host.run, configureCrowdsec });
+    await assert.rejects(manager.install('crowdsec'), (error) => {
+      assert.equal(error instanceof ManagedServiceError, true);
+      assert.equal(error.code, code);
+      assert.equal(`${error.message} ${error.stack}`.includes(secret), false);
+      return true;
+    });
+  }
 });

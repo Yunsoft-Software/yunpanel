@@ -1,6 +1,15 @@
 import { execFile } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import { isIP } from 'node:net';
 import { promisify } from 'node:util';
+import {
+  bouncerPullState,
+  CROWDSEC_FIREWALL_BOUNCER_CONFIG_PATH,
+  DEFAULT_FIREWALL_BOUNCER_NAME,
+  DEFAULT_PULL_MAX_AGE_MS,
+  FIREWALL_BOUNCER_LAYOUT,
+  parseBouncerList,
+} from './crowdsec-protection-manager.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -46,7 +55,40 @@ export function createCrowdsecManager({
   cscliPath = '/usr/bin/cscli',
   systemctlPath = '/bin/systemctl',
   execFn = execFileSafe,
+  readFileFn = readFile,
+  bouncerIdPath = `${CROWDSEC_FIREWALL_BOUNCER_CONFIG_PATH}.id`,
+  nowFn = Date.now,
+  pullMaxAgeMs = DEFAULT_PULL_MAX_AGE_MS,
 } = {}) {
+  async function readBouncerName() {
+    try {
+      const name = String(await readFileFn(bouncerIdPath, 'utf8')).trim();
+      return /^[A-Za-z0-9][A-Za-z0-9._@-]{0,63}$/.test(name) ? name : DEFAULT_FIREWALL_BOUNCER_NAME;
+    } catch {
+      return DEFAULT_FIREWALL_BOUNCER_NAME;
+    }
+  }
+
+  async function inspectBouncerPull() {
+    const name = await readBouncerName();
+    let bouncers = null;
+    try {
+      const { stdout } = await execFn(cscliPath, ['bouncers', 'list', '-o', 'json']);
+      bouncers = parseBouncerList(stdout);
+    } catch {
+      bouncers = null;
+    }
+    const entry = bouncers?.find((candidate) => candidate.name === name) ?? null;
+    const registered = entry?.valid === true;
+    const state = bouncerPullState(entry, { now: nowFn(), maxAgeMs: pullMaxAgeMs });
+    return {
+      name,
+      registered,
+      pulling: registered && state.pulling,
+      lastPullAt: state.lastPullAt,
+    };
+  }
+
   async function checkSystemdService(serviceName) {
     let active = false;
     let enabled = false;
@@ -82,9 +124,13 @@ export function createCrowdsecManager({
     const engineService = await checkSystemdService('crowdsec');
     const bouncerService = await checkSystemdService('crowdsec-firewall-bouncer');
     const fail2banService = await checkSystemdService('fail2ban');
+    const pull = engineInstalled
+      ? await inspectBouncerPull()
+      : { name: null, registered: false, pulling: false, lastPullAt: null };
+    const pulling = bouncerService.active && pull.pulling;
 
     const duplicateAuthorityDetected = fail2banService.active;
-    const healthy = engineService.active && bouncerService.active && !duplicateAuthorityDetected;
+    const healthy = engineService.active && bouncerService.active && pulling && !duplicateAuthorityDetected;
 
     return Object.freeze({
       engine: Object.freeze({
@@ -98,6 +144,15 @@ export function createCrowdsecManager({
         installed: bouncerService.active || bouncerService.enabled,
         active: bouncerService.active,
         enabled: bouncerService.enabled,
+        name: pull.name,
+        registered: pull.registered,
+        pulling,
+        lastPullAt: pull.lastPullAt,
+        mode: FIREWALL_BOUNCER_LAYOUT.mode,
+        tables: FIREWALL_BOUNCER_LAYOUT.tables,
+        hooks: FIREWALL_BOUNCER_LAYOUT.hooks,
+        // Ubuntu 0.0.25 has no forward hook: ports published by Docker are not covered by this bouncer.
+        coversForwardedTraffic: FIREWALL_BOUNCER_LAYOUT.coversForwardedTraffic,
       }),
       conflicts: Object.freeze({
         fail2banActive: fail2banService.active,

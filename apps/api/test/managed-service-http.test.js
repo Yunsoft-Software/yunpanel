@@ -24,7 +24,9 @@ const servicePackages = {
   memcached: ['memcached'],
   netdata: ['netdata'],
   goaccess: ['goaccess'],
+  crowdsec: ['crowdsec', 'crowdsec-firewall-bouncer'],
 };
+const serviceUnits = { redis: ['redis-server.service'], crowdsec: ['crowdsec.service', 'crowdsec-firewall-bouncer.service'] };
 
 function fakeStore(role = 'owner') {
   const session = {
@@ -76,7 +78,7 @@ async function fixture(t, role = 'owner') {
 
 function healthyService(id) {
   const unitless = ['roundcube', 'phpmyadmin', 'elfinder', 'restic', 'rclone', 'goaccess'].includes(id);
-  const unitName = id === 'redis' ? 'redis-server.service' : `${id}.service`;
+  const unitNames = serviceUnits[id] ?? [`${id}.service`];
   return {
     id,
     label: `ignored-${id}`,
@@ -84,17 +86,17 @@ function healthyService(id) {
     installed: true,
     active: !unitless,
     packages: servicePackages[id].map((packageName) => ({ packageName, installed: true, version: '1.0.0-1' })),
-    units: unitless ? [] : [{
-      unit: unitName,
+    units: unitless ? [] : unitNames.map((unit) => ({
+      unit,
       loadState: 'loaded',
       activeState: 'active',
       subState: 'running',
       unitFileState: 'enabled',
       inspectionError: false,
-    }],
+    })),
     health: {
       status: unitless ? 'installed' : 'ready',
-      configuration: ['postfix', 'dovecot', 'rspamd', 'roundcube', 'phpmyadmin', 'elfinder', 'restic', 'rclone', 'netdata', 'goaccess'].includes(id) ? 'valid' : 'not_applicable',
+      configuration: ['postfix', 'dovecot', 'rspamd', 'roundcube', 'phpmyadmin', 'elfinder', 'restic', 'rclone', 'netdata', 'goaccess', 'crowdsec'].includes(id) ? 'valid' : 'not_applicable',
     },
   };
 }

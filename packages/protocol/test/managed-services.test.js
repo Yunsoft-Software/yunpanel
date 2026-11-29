@@ -21,11 +21,11 @@ test('managed hosting service protocol exposes the fixed supported catalog', () 
   assert.deepEqual(MANAGED_SERVICE_IDS, [
     'nginx', 'mariadb', 'mysql', 'docker', 'cron', 'postfix', 'dovecot', 'rspamd',
     'roundcube', 'phpmyadmin', 'elfinder', 'restic', 'rclone', 'postsrsd', 'redis', 'memcached',
-    'netdata', 'goaccess',
+    'netdata', 'goaccess', 'crowdsec',
   ]);
   assert.deepEqual(MANAGED_SERVICE_CONTROL_IDS, [
     'nginx', 'mariadb', 'mysql', 'docker', 'cron', 'postfix', 'dovecot', 'rspamd', 'postsrsd', 'redis', 'memcached',
-    'netdata',
+    'netdata', 'crowdsec',
   ]);
   assert.deepEqual(MANAGED_SERVICE_ACTIONS, ['start', 'stop', 'restart']);
   assert.equal(isReadOnlyOperation(OPERATIONS.SYSTEM_SERVICES_INSPECT), true);
@@ -39,6 +39,7 @@ test('service inspection accepts either the full catalog or one allowlisted serv
   assert.equal(validate(OPERATIONS.SYSTEM_SERVICES_INSPECT, { serviceId: 'postsrsd' }).ok, true);
   assert.equal(validate(OPERATIONS.SYSTEM_SERVICES_INSPECT, { serviceId: 'netdata' }).ok, true);
   assert.equal(validate(OPERATIONS.SYSTEM_SERVICES_INSPECT, { serviceId: 'goaccess' }).ok, true);
+  assert.equal(validate(OPERATIONS.SYSTEM_SERVICES_INSPECT, { serviceId: 'crowdsec' }).ok, true);
   assert.equal(validate(OPERATIONS.SYSTEM_SERVICES_INSPECT, { serviceId: 'restic' }).ok, true);
   assert.equal(validate(OPERATIONS.SYSTEM_SERVICES_INSPECT, { serviceId: 'ssh' }).ok, false);
   assert.equal(validate(OPERATIONS.SYSTEM_SERVICES_INSPECT, { serviceId: 'docker', command: 'id' }).ok, false);
@@ -54,6 +55,8 @@ test('service install accepts exactly one allowlisted service id', () => {
   assert.equal(validate(OPERATIONS.SYSTEM_SERVICE_INSTALL, { serviceId: 'elfinder' }).ok, true);
   assert.equal(validate(OPERATIONS.SYSTEM_SERVICE_INSTALL, { serviceId: 'postsrsd' }).ok, true);
   assert.equal(validate(OPERATIONS.SYSTEM_SERVICE_INSTALL, { serviceId: 'goaccess' }).ok, true);
+  assert.equal(validate(OPERATIONS.SYSTEM_SERVICE_INSTALL, { serviceId: 'crowdsec' }).ok, true);
+  assert.equal(validate(OPERATIONS.SYSTEM_SERVICE_INSTALL, { serviceId: 'crowdsec', packages: ['fail2ban'] }).ok, false);
   assert.equal(validate(OPERATIONS.SYSTEM_SERVICE_INSTALL, { serviceId: 'restic' }).ok, true);
   assert.equal(validate(OPERATIONS.SYSTEM_SERVICE_INSTALL, { serviceId: 'rclone' }).ok, true);
   const envelope = createOperationEnvelope({

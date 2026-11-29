@@ -155,7 +155,17 @@ const SERVICE_CATALOG = Object.freeze([
       { file: '/usr/bin/goaccess', args: ['--version'] },
     ],
   }),
+  service({
+    id: 'crowdsec',
+    label: 'CrowdSec saldırı koruması',
+    category: 'security',
+    packages: ['crowdsec', 'crowdsec-firewall-bouncer'],
+    units: ['crowdsec.service', 'crowdsec-firewall-bouncer.service'],
+    configurationChecks: [{ file: '/usr/bin/cscli', args: ['version'] }],
+  }),
 ]);
+const CROWDSEC_BOUNCER_UNIT = 'crowdsec-firewall-bouncer.service';
+const FAIL2BAN_UNIT = 'fail2ban.service';
 const SERVICE_BY_ID = new Map(SERVICE_CATALOG.map((entry) => [entry.id, entry]));
 
 export class ManagedServiceError extends Error {
@@ -195,6 +205,7 @@ export function createManagedServiceManager({
   }),
   databaseSecurityInspector = null,
   configurePhpMyAdmin = null,
+  configureCrowdsec = null,
   platform = null,
 } = {}) {
   if (databaseSecurityInspector !== null && typeof databaseSecurityInspector !== 'function') {
@@ -323,9 +334,24 @@ export function createManagedServiceManager({
     }
   }
 
+  async function assertNoDuplicateBlockingAuthority(serviceId) {
+    if (serviceId !== 'crowdsec') return;
+    const fail2ban = await inspectUnit(FAIL2BAN_UNIT);
+    if (fail2ban.inspectionError && fail2ban.loadState === 'unknown') {
+      throw new ManagedServiceError('crowdsec_fail2ban_state_unknown', 'fail2ban durumu doğrulanamadı; CrowdSec kurulmadı');
+    }
+    if (fail2ban.activeState === 'active' || fail2ban.unitFileState === 'enabled') {
+      throw new ManagedServiceError(
+        'crowdsec_fail2ban_conflict',
+        'fail2ban etkin; iki ayrı engelleme yetkisi olmaması için CrowdSec kurulmadı',
+      );
+    }
+  }
+
   async function install(serviceId) {
     const definition = resolveServiceDefinition(serviceId);
     return withMutation(async () => {
+      await assertNoDuplicateBlockingAuthority(serviceId);
       const before = await inspectOne(serviceId);
       if (!before.installed) {
         await assertNoConflict(definition);
@@ -360,9 +386,13 @@ export function createManagedServiceManager({
         }
       }
 
-      if (definition.units.length > 0) {
+      // The CrowdSec firewall bouncer is started by its protection step after its registration is verified.
+      const startUnits = serviceId === 'crowdsec'
+        ? definition.units.filter((unit) => unit !== CROWDSEC_BOUNCER_UNIT)
+        : definition.units;
+      if (startUnits.length > 0) {
         try {
-          for (const unit of definition.units) await run(SYSTEMCTL, ['enable', '--now', unit]);
+          for (const unit of startUnits) await run(SYSTEMCTL, ['enable', '--now', unit]);
           if (definition.supplementaryGroups.length > 0) {
             for (const unit of definition.units) await run(SYSTEMCTL, ['restart', unit]);
           }
@@ -377,6 +407,23 @@ export function createManagedServiceManager({
         if (typeof configurePhpMyAdmin !== 'function') throw new ManagedServiceError('phpmyadmin_configuration_unavailable', 'phpMyAdmin giriş köprüsü yapılandırılamıyor');
         configurationResult = await configurePhpMyAdmin();
         if (configurationResult?.applied !== true || configurationResult.httpHealthy !== true) throw new ManagedServiceError('phpmyadmin_configuration_result_unverified', 'phpMyAdmin giriş köprüsü doğrulanamadı');
+        after = await inspectOne(serviceId);
+      }
+      if (serviceId === 'crowdsec') {
+        if (typeof configureCrowdsec !== 'function') {
+          throw new ManagedServiceError('crowdsec_protection_unavailable', 'CrowdSec ağ engelleyicisi hazırlanamıyor');
+        }
+        try {
+          configurationResult = await configureCrowdsec();
+        } catch (error) {
+          const code = typeof error?.code === 'string' && /^crowdsec_[a-z0-9_]+$/.test(error.code)
+            ? error.code
+            : 'crowdsec_protection_failed';
+          throw new ManagedServiceError(code, 'CrowdSec ağ engelleyicisi hazırlanamadı');
+        }
+        if (configurationResult?.ready !== true || configurationResult.pulling !== true) {
+          throw new ManagedServiceError('crowdsec_protection_result_unverified', 'CrowdSec ağ engelleyicisinin karar çektiği doğrulanamadı');
+        }
         after = await inspectOne(serviceId);
       }
       if (!after.installed) throw new ManagedServiceError('managed_service_install_incomplete', `${definition.label} package installation could not be confirmed`);
