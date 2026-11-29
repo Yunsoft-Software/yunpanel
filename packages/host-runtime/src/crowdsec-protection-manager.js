@@ -287,8 +287,28 @@ export function createCrowdsecProtectionManager({
       throw new CrowdsecProtectionError(writeError.code, writeError.message);
     }
     await atomicWrite(targetPath, content, writeError);
-    await systemctl(['reload', CROWDSEC_UNIT], 'crowdsec_scenario_reload_failed', 'CrowdSec senaryoları yeniden yüklenemedi');
+    try {
+      await systemctl(['reload', CROWDSEC_UNIT], 'crowdsec_scenario_reload_failed', 'CrowdSec senaryoları yeniden yüklenemedi');
+    } catch (error) {
+      // The unit's config test also runs before every start: a file it rejected must not stay on disk,
+      // and restoring the previous state makes the next run write and reload again.
+      await restoreScenario(targetPath, current);
+      throw error;
+    }
     return Object.freeze({ ...scenario, changed: true });
+  }
+
+  async function restoreScenario(targetPath, previousContent) {
+    const restoreError = { mode: 0o644, code: 'crowdsec_scenario_restore_failed', message: 'CrowdSec senaryosu eski haline getirilemedi' };
+    if (previousContent !== null) {
+      await atomicWrite(targetPath, previousContent, restoreError);
+      return;
+    }
+    try {
+      await rmFn(targetPath, { force: true });
+    } catch {
+      throw new CrowdsecProtectionError(restoreError.code, restoreError.message);
+    }
   }
 
   async function listBouncers() {
